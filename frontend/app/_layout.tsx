@@ -28,7 +28,7 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="new-store-visit" options={{ headerShown: false, presentation: 'modal' }} />
       <Stack.Screen name="store-visit/[id]" options={{ headerShown: false }} />
-      <Stack.Screen name="add-expense/[visitId]" options={{ headerShown: false, presentation: 'modal' }} />
+      <Stack.Screen name="add-expense-modal" options={{ headerShown: false, presentation: 'modal' }} />
       <Stack.Screen name="odo-end/[visitId]/[expenseId]" options={{ headerShown: false, presentation: 'modal' }} />
     </Stack>
   );
