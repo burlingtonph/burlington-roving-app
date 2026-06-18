@@ -43,8 +43,48 @@ export default function EditStoreVisitScreen() {
   const [cameraRef, setCameraRef] = useState<any>(null);
   const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
 
+  // Track initial values to detect changes
+  const [initialCheckInPhoto, setInitialCheckInPhoto] = useState<string | null>(null);
+  const [initialCheckOutPhoto, setInitialCheckOutPhoto] = useState<string | null>(null);
+  const [initialExpenseCount, setInitialExpenseCount] = useState(0);
+
   const toggleCameraFacing = () => {
     setCameraFacing(current => (current === 'back' ? 'front' : 'back'));
+  };
+
+  const hasUnsavedChanges = () => {
+    if (!visit?.is_active) return false; // No changes for ended visits
+    
+    // Check if Store IN/OUT photos were added or changed
+    const checkInChanged = checkInPhoto !== initialCheckInPhoto;
+    const checkOutChanged = checkOutPhoto !== initialCheckOutPhoto;
+    
+    // Check if new expenses were added
+    const currentExpenseCount = visit?.expenses?.length || 0;
+    const expensesAdded = currentExpenseCount > initialExpenseCount;
+    
+    return checkInChanged || checkOutChanged || expensesAdded;
+  };
+
+  const handleBackPress = () => {
+    if (hasUnsavedChanges()) {
+      if (Platform.OS === 'web') {
+        if (window.confirm('You have unsaved changes. Are you sure you want to discard them?')) {
+          router.back();
+        }
+      } else {
+        Alert.alert(
+          'Discard Changes?',
+          'You have unsaved changes. Are you sure you want to discard them?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+          ]
+        );
+      }
+    } else {
+      router.back();
+    }
   };
 
   const fetchVisit = async () => {
@@ -60,6 +100,13 @@ export default function EditStoreVisitScreen() {
       setCheckOutPhoto(data.check_out_photo || null);
       setCheckInTime(data.check_in_time ? new Date(data.check_in_time) : null);
       setCheckOutTime(data.check_out_time ? new Date(data.check_out_time) : null);
+      
+      // Set initial values for change detection (only on first load)
+      if (loading) {
+        setInitialCheckInPhoto(data.check_in_photo || null);
+        setInitialCheckOutPhoto(data.check_out_photo || null);
+        setInitialExpenseCount(data.expenses?.length || 0);
+      }
     } catch (error) {
       console.error('Error fetching visit:', error);
       Alert.alert('Error', 'Failed to load store visit');
@@ -391,7 +438,7 @@ export default function EditStoreVisitScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+          <TouchableOpacity onPress={handleBackPress} style={styles.backButton}>
             <MaterialCommunityIcons name="arrow-left" size={24} color="#111827" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
