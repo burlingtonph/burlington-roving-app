@@ -20,6 +20,20 @@ import { format } from 'date-fns';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
+interface Expense {
+  id: string;
+  photo_base64: string;
+  from_location: string;
+  to_location: string;
+  vehicle_type: string;
+  vehicle_other_specify?: string;
+  fare?: number;
+  odo_start?: number;
+  odo_start_photo?: string;
+  odo_pending?: boolean;
+  created_at: string;
+}
+
 export default function NewStoreVisitScreen() {
   const [storeDestination, setStoreDestination] = useState('');
   const [mealAllowance, setMealAllowance] = useState('');
@@ -28,6 +42,7 @@ export default function NewStoreVisitScreen() {
   const [checkOutPhoto, setCheckOutPhoto] = useState<string | null>(null);
   const [checkInTime, setCheckInTime] = useState<Date | null>(null);
   const [checkOutTime, setCheckOutTime] = useState<Date | null>(null);
+  const [expenses, setExpenses] = useState<Expense[]>([]);
   const [showCamera, setShowCamera] = useState(false);
   const [cameraType, setCameraType] = useState<'check-in' | 'check-out'>('check-in');
   const [permission, requestPermission] = useCameraPermissions();
@@ -36,6 +51,9 @@ export default function NewStoreVisitScreen() {
   const [loading, setLoading] = useState(false);
 
   const visitDate = new Date();
+
+  const hasPersonalVehicle = expenses.some(exp => exp.vehicle_type === 'Personal Vehicle');
+  const hasPendingODO = expenses.some(exp => exp.odo_pending === true);
 
   useEffect(() => {
     checkMealAllowanceAvailability();
@@ -315,6 +333,64 @@ export default function NewStoreVisitScreen() {
             </View>
           </View>
 
+          {/* Expenses Section */}
+          <View style={styles.expensesSection}>
+            <View style={styles.expensesHeader}>
+              <MaterialCommunityIcons name="receipt" size={20} color="#F59E0B" />
+              <Text style={styles.expensesTitle}>Expenses</Text>
+              <View style={styles.expensesBadge}>
+                <Text style={styles.expensesBadgeText}>{expenses.length} items</Text>
+              </View>
+            </View>
+
+            {expenses.map((expense) => (
+              <View key={expense.id} style={styles.expenseCard}>
+                <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
+                <View style={styles.expenseInfo}>
+                  <Text style={styles.expenseRoute}>
+                    {expense.from_location} → {expense.to_location}
+                  </Text>
+                  <Text style={styles.expenseDetails}>
+                    {format(new Date(expense.created_at), 'MMM dd, yyyy h:mm a')}
+                  </Text>
+                  <View style={styles.expenseFooter}>
+                    <MaterialCommunityIcons name="car" size={14} color="#6B7280" />
+                    <Text style={styles.expenseVehicle}>{expense.vehicle_type}</Text>
+                  </View>
+                  {expense.odo_pending && (
+                    <Text style={styles.expensePending}>
+                      ODO Start: {expense.odo_start} km — awaiting end
+                    </Text>
+                  )}
+                  {!expense.odo_pending && expense.fare !== undefined && (
+                    <Text style={styles.expenseFare}>₱{expense.fare.toFixed(2)}</Text>
+                  )}
+                </View>
+                <TouchableOpacity
+                  style={styles.deleteButton}
+                  onPress={() => deleteExpense(expense.id)}
+                >
+                  <MaterialCommunityIcons name="delete" size={20} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
+            ))}
+
+            <TouchableOpacity
+              style={styles.addExpenseButton}
+              onPress={addExpenseItem}
+              disabled={hasPendingODO}
+            >
+              <MaterialCommunityIcons name="plus" size={20} color="#F59E0B" />
+              <Text style={styles.addExpenseButtonText}>Add Expense Item</Text>
+            </TouchableOpacity>
+
+            {hasPendingODO && (
+              <Text style={styles.warningText}>
+                Complete the pending ODO End before adding a new expense item.
+              </Text>
+            )}
+          </View>
+
           {/* Meal Allowance */}
           <View style={styles.inputSection}>
             <View style={styles.inputLabel}>
@@ -338,22 +414,24 @@ export default function NewStoreVisitScreen() {
             />
           </View>
 
-          {/* Parking Fee */}
-          <View style={styles.inputSection}>
-            <View style={styles.inputLabel}>
-              <MaterialCommunityIcons name="parking" size={20} color="#3B82F6" />
-              <Text style={styles.inputLabelText}>Parking Fee</Text>
-              <Text style={styles.optional}>(optional, max ₱25.00)</Text>
+          {/* Parking Fee - Only show if there's a Personal Vehicle expense */}
+          {hasPersonalVehicle && (
+            <View style={styles.inputSection}>
+              <View style={styles.inputLabel}>
+                <MaterialCommunityIcons name="parking" size={20} color="#3B82F6" />
+                <Text style={styles.inputLabelText}>Parking Fee</Text>
+                <Text style={styles.optional}>(optional, max ₱25.00)</Text>
+              </View>
+              <TextInput
+                style={styles.input}
+                value={parkingFee}
+                onChangeText={setParkingFee}
+                placeholder="Enter parking fee (0 - 25.00)"
+                placeholderTextColor="#9CA3AF"
+                keyboardType="decimal-pad"
+              />
             </View>
-            <TextInput
-              style={styles.input}
-              value={parkingFee}
-              onChangeText={setParkingFee}
-              placeholder="Enter parking fee (0 - 25.00)"
-              placeholderTextColor="#9CA3AF"
-              keyboardType="decimal-pad"
-            />
-          </View>
+          )}
 
           {/* Save Button */}
           <TouchableOpacity
@@ -589,5 +667,111 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     backgroundColor: '#FFFFFF',
+  },
+  expensesSection: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    marginBottom: 16,
+    padding: 16,
+    borderRadius: 12,
+  },
+  expensesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    gap: 8,
+  },
+  expensesTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    flex: 1,
+  },
+  expensesBadge: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  expensesBadgeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  expenseCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 12,
+    gap: 12,
+  },
+  expenseThumbnail: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    backgroundColor: '#E5E7EB',
+  },
+  expenseInfo: {
+    flex: 1,
+  },
+  expenseRoute: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  expenseDetails: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginBottom: 4,
+  },
+  expenseFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  expenseVehicle: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  expensePending: {
+    fontSize: 12,
+    color: '#F59E0B',
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  expenseFare: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#10B981',
+    marginTop: 4,
+  },
+  deleteButton: {
+    padding: 8,
+  },
+  addExpenseButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#F59E0B',
+    borderRadius: 8,
+    borderStyle: 'dashed',
+    padding: 14,
+    gap: 8,
+  },
+  addExpenseButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#F59E0B',
+  },
+  warningText: {
+    fontSize: 12,
+    color: '#F59E0B',
+    marginTop: 12,
+    textAlign: 'center',
+    fontStyle: 'italic',
   },
 });
