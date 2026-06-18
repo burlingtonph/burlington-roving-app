@@ -493,7 +493,12 @@ export default function NewStoreVisitScreen() {
                     </Text>
                     <View style={styles.expenseVehicleRow}>
                       <MaterialCommunityIcons name="car" size={14} color="#6B7280" />
-                      <Text style={styles.expenseVehicle}>{expense.vehicle_type}</Text>
+                      <Text style={styles.expenseVehicle}>
+                        {expense.vehicle_type}
+                        {expense.vehicle_type === 'Others' && expense.vehicle_other_specify && (
+                          `: ${expense.vehicle_other_specify}`
+                        )}
+                      </Text>
                       {expense.vehicle_type === 'Personal Vehicle' && (
                         <Text style={styles.expenseOdoReading}>
                           ODO: {expense.odo_start || '—'} → {expense.odo_end || '—'}
