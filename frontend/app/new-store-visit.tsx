@@ -178,11 +178,23 @@ export default function NewStoreVisitScreen() {
               });
 
               if (response.ok) {
-                const data = await response.json();
+                const visitData = await response.json();
+                
+                // Add expenses to the visit if any
+                if (expenses.length > 0) {
+                  for (const expense of expenses) {
+                    await fetch(`${BACKEND_URL}/api/store-visits/${visitData.id}/expenses`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(expense),
+                    });
+                  }
+                }
+                
                 Alert.alert('Success', 'Store visit created successfully', [
                   {
                     text: 'OK',
-                    onPress: () => router.replace(`/store-visit/${data.id}`),
+                    onPress: () => router.replace(`/store-visit/${visitData.id}`),
                   },
                 ]);
               } else {
@@ -211,8 +223,15 @@ export default function NewStoreVisitScreen() {
       return;
     }
 
-    // For now, show placeholder message
-    Alert.alert('Add Expense', 'Please save the store visit first, then add expenses from the Store Visit Detail screen.');
+    // Navigate to add expense with temporary ID
+    router.push({
+      pathname: '/add-expense-modal',
+      params: {
+        visitId: 'temp', // Temporary ID for new visit
+        storeDestination: storeDestination,
+        isNewVisit: 'true',
+      },
+    });
   };
 
   const deleteExpense = (expenseId: string) => {
@@ -611,6 +630,11 @@ const styles = StyleSheet.create({
   checkInOutButtonDisabled: {
     opacity: 0.4,
     borderColor: '#D1D5DB',
+  },
+  checkInOutButtonContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
   },
   checkInOutButtonText: {
     fontSize: 12,
