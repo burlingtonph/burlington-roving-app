@@ -201,13 +201,17 @@ export default function NewStoreVisitScreen() {
   };
 
   const addExpenseItem = () => {
+    if (!storeDestination.trim()) {
+      Alert.alert('Error', 'Please enter store destination first');
+      return;
+    }
+
     if (hasPendingODO) {
       Alert.alert('Error', 'Complete pending ODO End before adding new expense');
       return;
     }
 
-    // Allow adding expenses without store destination or check-in/out
-    // User will be prompted to complete these before saving
+    // For now, show placeholder message
     Alert.alert('Add Expense', 'Please save the store visit first, then add expenses from the Store Visit Detail screen.');
   };
 
@@ -409,17 +413,19 @@ export default function NewStoreVisitScreen() {
             ))}
 
             <TouchableOpacity
-              style={styles.addExpenseButton}
+              style={[styles.addExpenseButton, (hasPendingODO || !storeDestination.trim()) && styles.buttonDisabled]}
               onPress={addExpenseItem}
-              disabled={hasPendingODO}
+              disabled={hasPendingODO || !storeDestination.trim()}
             >
               <MaterialCommunityIcons name="plus" size={20} color="#F59E0B" />
               <Text style={styles.addExpenseButtonText}>Add Expense Item</Text>
             </TouchableOpacity>
 
-            {hasPendingODO && (
+            {(hasPendingODO || !storeDestination.trim()) && (
               <Text style={styles.warningText}>
-                Complete the pending ODO End before adding a new expense item.
+                {!storeDestination.trim() 
+                  ? 'Please enter store destination first'
+                  : 'Complete the pending ODO End before adding a new expense item.'}
               </Text>
             )}
           </View>
@@ -601,6 +607,10 @@ const styles = StyleSheet.create({
   checkInOutButtonActive: {
     borderStyle: 'solid',
     borderColor: '#10B981',
+  },
+  checkInOutButtonDisabled: {
+    opacity: 0.4,
+    borderColor: '#D1D5DB',
   },
   checkInOutButtonText: {
     fontSize: 12,
@@ -804,6 +814,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#F59E0B',
     marginTop: 8,
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+  buttonDisabled: {
+    opacity: 0.4,
+  },
+});
+op: 8,
     textAlign: 'center',
     fontStyle: 'italic',
   },
