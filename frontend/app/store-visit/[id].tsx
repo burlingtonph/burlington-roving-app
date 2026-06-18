@@ -424,6 +424,7 @@ export default function EditStoreVisitScreen() {
               <TouchableOpacity
                 style={[
                   styles.checkInOutButton,
+                  !checkInPhoto && styles.checkInOutButtonEmpty,
                   checkInPhoto && styles.checkInOutButtonActive,
                 ]}
                 onPress={() => openCamera('check-in')}
@@ -451,6 +452,7 @@ export default function EditStoreVisitScreen() {
               <TouchableOpacity
                 style={[
                   styles.checkInOutButton,
+                  !checkOutPhoto && styles.checkInOutButtonEmpty,
                   checkOutPhoto && styles.checkInOutButtonActive,
                 ]}
                 onPress={() => openCamera('check-out')}
@@ -767,14 +769,18 @@ const styles = StyleSheet.create({
     borderColor: '#E5E7EB',
     borderRadius: 12,
     borderStyle: 'dashed',
-    padding: 24,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 140,
+    overflow: 'hidden',
+  },
+  checkInOutButtonEmpty: {
+    padding: 24,
   },
   checkInOutButtonActive: {
     borderStyle: 'solid',
     borderColor: '#10B981',
+    padding: 0,
   },
   checkInOutButtonText: {
     fontSize: 12,
