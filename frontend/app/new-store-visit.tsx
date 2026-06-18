@@ -421,16 +421,20 @@ export default function NewStoreVisitScreen() {
                   styles.checkInOutButton,
                   !checkOutPhoto && styles.checkInOutButtonEmpty,
                   checkOutPhoto && styles.checkInOutButtonActive,
-                  !storeDestination.trim() && styles.buttonDisabled,
+                  (!storeDestination.trim() || !checkInPhoto) && styles.buttonDisabled,
                 ]}
                 onPress={() => {
                   if (!storeDestination.trim()) {
                     Alert.alert('Required', 'Please enter Store Destination first');
                     return;
                   }
+                  if (!checkInPhoto) {
+                    Alert.alert('Required', 'Please take Store IN photo first');
+                    return;
+                  }
                   openCamera('check-out');
                 }}
-                disabled={!storeDestination.trim()}
+                disabled={!storeDestination.trim() || !checkInPhoto}
               >
                 {checkOutPhoto ? (
                   <View style={styles.photoPreview}>
@@ -448,8 +452,8 @@ export default function NewStoreVisitScreen() {
                   </View>
                 ) : (
                   <>
-                    <MaterialCommunityIcons name="location-exit" size={32} color={storeDestination.trim() ? "#EF4444" : "#D1D5DB"} />
-                    <Text style={[styles.checkInOutButtonText, !storeDestination.trim() && styles.disabledText]}>Store OUT</Text>
+                    <MaterialCommunityIcons name="location-exit" size={32} color={(storeDestination.trim() && checkInPhoto) ? "#EF4444" : "#D1D5DB"} />
+                    <Text style={[styles.checkInOutButtonText, (!storeDestination.trim() || !checkInPhoto) && styles.disabledText]}>Store OUT</Text>
                   </>
                 )}
               </TouchableOpacity>

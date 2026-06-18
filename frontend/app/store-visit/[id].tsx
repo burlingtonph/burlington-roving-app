@@ -283,6 +283,11 @@ export default function EditStoreVisitScreen() {
       return;
     }
 
+    if (!checkOutPhoto) {
+      Alert.alert('Required', 'Please take Store OUT photo before ending visit');
+      return;
+    }
+
     if (Platform.OS === 'web') {
       if (window.confirm('Are you sure you want to end this store visit?')) {
         performEndVisit();
@@ -461,9 +466,17 @@ export default function EditStoreVisitScreen() {
                   styles.checkInOutButton,
                   !checkOutPhoto && styles.checkInOutButtonEmpty,
                   checkOutPhoto && styles.checkInOutButtonActive,
+                  (visit.is_active && !checkInPhoto) && styles.buttonDisabled,
                 ]}
-                onPress={() => visit.is_active && openCamera('check-out')}
-                disabled={!visit.is_active}
+                onPress={() => {
+                  if (!visit.is_active) return;
+                  if (!checkInPhoto) {
+                    Alert.alert('Required', 'Please take Store IN photo first');
+                    return;
+                  }
+                  openCamera('check-out');
+                }}
+                disabled={!visit.is_active || !checkInPhoto}
               >
                 {checkOutPhoto ? (
                   <View style={styles.photoPreview}>
@@ -481,8 +494,8 @@ export default function EditStoreVisitScreen() {
                   </View>
                 ) : (
                   <>
-                    <MaterialCommunityIcons name="location-exit" size={32} color="#EF4444" />
-                    <Text style={styles.checkInOutButtonText}>Store OUT</Text>
+                    <MaterialCommunityIcons name="location-exit" size={32} color={(visit.is_active && checkInPhoto) ? "#EF4444" : "#D1D5DB"} />
+                    <Text style={[styles.checkInOutButtonText, (visit.is_active && !checkInPhoto) && styles.disabledText]}>Store OUT</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -626,13 +639,19 @@ export default function EditStoreVisitScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.endVisitButton, hasPendingODO && styles.buttonDisabled]}
+                style={[styles.endVisitButton, (hasPendingODO || !checkOutPhoto) && styles.buttonDisabled]}
                 onPress={endVisit}
-                disabled={hasPendingODO}
+                disabled={hasPendingODO || !checkOutPhoto}
               >
                 <MaterialCommunityIcons name="check-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.endVisitButtonText}>End Store Visit</Text>
               </TouchableOpacity>
+
+              {!checkOutPhoto && (
+                <Text style={styles.warningText}>
+                  Store OUT photo is required to end this visit
+                </Text>
+              )}
             </>
           )}
 
@@ -855,6 +874,9 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: '#FFFFFF',
     marginTop: 2,
+  },
+  disabledText: {
+    color: '#9CA3AF',
   },
   expensesSection: {
     backgroundColor: '#FFFFFF',
