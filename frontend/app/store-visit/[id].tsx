@@ -575,41 +575,53 @@ export default function EditStoreVisitScreen() {
             </View>
 
             {visit.expenses?.map((expense: any) => (
-              <View key={expense.id} style={styles.expenseCard}>
-                <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
-                <View style={styles.expenseInfo}>
-                  <Text style={styles.expenseRoute}>
-                    {expense.from_location} → {expense.to_location}
-                  </Text>
-                  <View style={styles.expenseDetails}>
-                    <MaterialCommunityIcons name="car" size={12} color="#6B7280" />
-                    <Text style={styles.expenseVehicle}>{expense.vehicle_type}</Text>
-                  </View>
-                  {expense.odo_pending ? (
-                    <>
-                      <Text style={styles.expensePending}>
-                        ODO Start: {expense.odo_start} km — awaiting end
-                      </Text>
-                      {visit.is_active && (
-                        <TouchableOpacity
-                          style={styles.odoEndButton}
-                          onPress={() => enterODOEnd(expense.id)}
-                        >
-                          <Text style={styles.odoEndButtonText}>Enter ODO End</Text>
-                        </TouchableOpacity>
+              <View key={expense.id} style={[styles.expenseCard, expense.odo_pending && styles.expenseCardPending]}>
+                <View style={styles.expenseCardHeader}>
+                  <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
+                  <View style={styles.expenseHeaderRight}>
+                    <Text style={styles.expenseRoute}>
+                      {expense.from_location} → {expense.to_location}
+                    </Text>
+                    <Text style={styles.expenseDateTime}>
+                      {format(new Date(expense.created_at), 'MMM dd, yyyy h:mm:ss a')}
+                    </Text>
+                    <View style={styles.expenseVehicleRow}>
+                      <MaterialCommunityIcons name="car" size={14} color="#6B7280" />
+                      <Text style={styles.expenseVehicle}>{expense.vehicle_type}</Text>
+                      {expense.odo_pending && (
+                        <Text style={styles.expenseOdoPending}>
+                          ODO Start: {expense.odo_start} — awaiting end
+                        </Text>
                       )}
-                    </>
-                  ) : (
-                    <Text style={styles.expenseFare}>₱{expense.fare?.toFixed(2) || '0.00'}</Text>
+                    </View>
+                  </View>
+                  {visit.is_active && (
+                    <TouchableOpacity
+                      style={styles.deleteButton}
+                      onPress={() => deleteExpense(expense.id)}
+                    >
+                      <MaterialCommunityIcons name="delete-outline" size={22} color="#9CA3AF" />
+                    </TouchableOpacity>
                   )}
                 </View>
-                {visit.is_active && (
-                  <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={() => deleteExpense(expense.id)}
-                  >
-                    <MaterialCommunityIcons name="delete" size={20} color="#EF4444" />
-                  </TouchableOpacity>
+                
+                {expense.odo_pending ? (
+                  <View style={styles.expenseOdoSection}>
+                    <Text style={styles.expenseFareTbd}>Fare TBD after ODO End</Text>
+                    {visit.is_active && (
+                      <TouchableOpacity
+                        style={styles.enterOdoEndButton}
+                        onPress={() => enterODOEnd(expense.id)}
+                      >
+                        <MaterialCommunityIcons name="camera" size={16} color="#FFFFFF" />
+                        <Text style={styles.enterOdoEndButtonText}>Enter ODO End</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ) : (
+                  expense.fare !== undefined && (
+                    <Text style={styles.expenseFare}>₱{expense.fare?.toFixed(2) || '0.00'}</Text>
+                  )
                 )}
               </View>
             ))}
@@ -971,61 +983,90 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   expenseCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#F9FAFB',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 8,
-    gap: 10,
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 10,
+  },
+  expenseCardPending: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  expenseCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
   expenseThumbnail: {
-    width: 48,
-    height: 48,
-    borderRadius: 6,
+    width: 70,
+    height: 70,
+    borderRadius: 8,
     backgroundColor: '#E5E7EB',
   },
-  expenseInfo: {
+  expenseHeaderRight: {
     flex: 1,
+    marginLeft: 12,
   },
   expenseRoute: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     color: '#111827',
     marginBottom: 4,
   },
-  expenseDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 4,
-  },
-  expenseVehicle: {
+  expenseDateTime: {
     fontSize: 11,
     color: '#6B7280',
+    marginBottom: 6,
   },
-  expensePending: {
+  expenseVehicleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  expenseVehicle: {
+    fontSize: 12,
+    color: '#6B7280',
+  },
+  expenseOdoPending: {
     fontSize: 11,
     color: '#F59E0B',
-    marginBottom: 4,
-    fontStyle: 'italic',
-  },
-  odoEndButton: {
-    backgroundColor: '#F59E0B',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  odoEndButtonText: {
-    fontSize: 11,
     fontWeight: '600',
+  },
+  expenseOdoSection: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#FCD34D',
+  },
+  expenseFareTbd: {
+    fontSize: 13,
+    color: '#F59E0B',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  enterOdoEndButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F59E0B',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    gap: 6,
+    alignSelf: 'center',
+  },
+  enterOdoEndButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   expenseFare: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#10B981',
+    marginTop: 8,
   },
   deleteButton: {
     padding: 6,
