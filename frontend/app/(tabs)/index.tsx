@@ -7,15 +7,175 @@ import {
   TouchableOpacity,
   RefreshControl,
   Platform,
+  TextInput,
+  Alert,
+  KeyboardAvoidingView,
+  Keyboard,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { useWelcome } from './_layout';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
+// Welcome Screen Component
+function WelcomeScreen() {
+  const [name, setName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { setIsWelcomeMode, setFullName, refreshSettings } = useWelcome();
+
+  const handleGetStarted = async () => {
+    if (!name.trim()) {
+      Alert.alert('Required', 'Please enter your full name to continue.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: name.trim() }),
+      });
+
+      if (response.ok) {
+        setFullName(name.trim());
+        setIsWelcomeMode(false);
+        await refreshSettings();
+      } else {
+        Alert.alert('Error', 'Failed to save your name. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error saving name:', error);
+      Alert.alert('Error', 'Failed to connect to server. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={welcomeStyles.container}
+      >
+        <View style={welcomeStyles.content}>
+          {/* User Icon */}
+          <View style={welcomeStyles.iconContainer}>
+            <MaterialCommunityIcons name="account-outline" size={48} color="#F59E0B" />
+          </View>
+
+          {/* Title */}
+          <Text style={welcomeStyles.title}>Welcome to Burlington</Text>
+          <Text style={welcomeStyles.titleLine2}>Roving App!</Text>
+
+          {/* Subtitle */}
+          <Text style={welcomeStyles.subtitle}>
+            Please enter your full name to get started.
+          </Text>
+
+          {/* Input Field */}
+          <TextInput
+            style={welcomeStyles.input}
+            placeholder="e.g. Juan dela Cruz"
+            placeholderTextColor="#6B7280"
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+            returnKeyType="done"
+            onSubmitEditing={handleGetStarted}
+          />
+
+          {/* Get Started Button */}
+          <TouchableOpacity
+            style={[welcomeStyles.button, isSubmitting && welcomeStyles.buttonDisabled]}
+            onPress={handleGetStarted}
+            disabled={isSubmitting}
+          >
+            <Text style={welcomeStyles.buttonText}>
+              {isSubmitting ? 'Setting up...' : 'Get Started'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </KeyboardAvoidingView>
+    </TouchableWithoutFeedback>
+  );
+}
+
+const welcomeStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#1A1A1A',
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  iconContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: '#4A4226',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#F59E0B',
+    textAlign: 'center',
+  },
+  titleLine2: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#F59E0B',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  input: {
+    width: '100%',
+    height: 56,
+    backgroundColor: '#2D2D2D',
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    fontSize: 16,
+    color: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#3D3D3D',
+    marginBottom: 16,
+  },
+  button: {
+    width: '100%',
+    height: 56,
+    backgroundColor: '#F59E0B',
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  buttonDisabled: {
+    backgroundColor: '#B47808',
+  },
+  buttonText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#1A1A1A',
+  },
+});
+
 export default function HomeScreen() {
+  const { isWelcomeMode } = useWelcome();
   const [storeVisits, setStoreVisits] = useState([]);
   const [statistics, setStatistics] = useState({ total_expenses: 0, total_visits: 0 });
   const [refreshing, setRefreshing] = useState(false);
@@ -74,6 +234,11 @@ export default function HomeScreen() {
     });
     return total.toFixed(2);
   };
+
+  // Show Welcome Screen if in welcome mode
+  if (isWelcomeMode) {
+    return <WelcomeScreen />;
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
