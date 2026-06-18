@@ -195,6 +195,44 @@ export default function NewStoreVisitScreen() {
     );
   };
 
+  const addExpenseItem = () => {
+    if (!storeDestination.trim()) {
+      Alert.alert('Error', 'Please enter store destination first');
+      return;
+    }
+    
+    if (!checkInPhoto || !checkOutPhoto) {
+      Alert.alert('Error', 'Please complete Check-IN and Check-OUT first');
+      return;
+    }
+
+    if (hasPendingODO) {
+      Alert.alert('Error', 'Complete pending ODO End before adding new expense');
+      return;
+    }
+
+    // For now, show placeholder message
+    // In the full flow, this would navigate to add expense modal
+    Alert.alert('Add Expense', 'Please save the store visit first, then add expenses from the Store Visit Detail screen.');
+  };
+
+  const deleteExpense = (expenseId: string) => {
+    Alert.alert(
+      'Delete Expense',
+      'Are you sure you want to delete this expense?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setExpenses(expenses.filter(exp => exp.id !== expenseId));
+          },
+        },
+      ]
+    );
+  };
+
   if (showCamera) {
     return (
       <View style={styles.cameraContainer}>
