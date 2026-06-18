@@ -111,117 +111,172 @@ export default function ReportsScreen() {
 
     const groupedVisits = groupVisitsByDate(reportData.visits);
     const userName = settings?.full_name || 'User Name';
+    const totalDays = Object.keys(groupedVisits).length;
 
-    let visitsHTML = '';
+    let daysHTML = '';
 
     Object.keys(groupedVisits)
       .sort()
       .forEach((dateKey) => {
         const visits = groupedVisits[dateKey];
         const dayTotal = calculateDayTotal(visits);
-        const dateFormatted = format(new Date(dateKey), 'MMMM dd, yyyy (EEEE)');
+        const firstVisit = visits[0];
+        const dateFormatted = format(new Date(dateKey), 'MMMM d, yyyy (EEEE)');
+        const timeFormatted = format(new Date(firstVisit.visit_date), 'h:mm a');
 
-        visitsHTML += `
-          <div class="day-section">
-            <div class="day-header">
-              <span class="day-date">${dateFormatted}</span>
-              <span class="day-total">Day Total: ₱${dayTotal.toFixed(2)}</span>
-            </div>
-        `;
+        let rowsHTML = '';
 
-        visits.forEach((visit: any) => {
-          const visitTime = format(new Date(visit.visit_date), 'h:mm a');
-
-          visitsHTML += `
-            <div class="visit-card">
-              <div class="visit-header">
-                <span class="store-name">${visit.store_destination}</span>
-                <span class="visit-time">${visitTime}</span>
-              </div>
-          `;
-
-          // Store IN/OUT photos
+        visits.forEach((visit: any, visitIndex: number) => {
+          // Store IN/OUT cell content
+          let storeInOutCell = '-';
           if (visit.check_in_photo || visit.check_out_photo) {
-            visitsHTML += `<div class="store-photos">`;
-            if (visit.check_in_photo) {
-              visitsHTML += `
-                <div class="photo-item">
-                  <img src="${visit.check_in_photo}" class="store-photo" />
-                  <span class="photo-label">Store IN${visit.check_in_time ? ' - ' + format(new Date(visit.check_in_time), 'h:mm:ss a') : ''}</span>
-                </div>
-              `;
-            }
-            if (visit.check_out_photo) {
-              visitsHTML += `
-                <div class="photo-item">
-                  <img src="${visit.check_out_photo}" class="store-photo" />
-                  <span class="photo-label">Store OUT${visit.check_out_time ? ' - ' + format(new Date(visit.check_out_time), 'h:mm:ss a') : ''}</span>
-                </div>
-              `;
-            }
-            visitsHTML += `</div>`;
+            storeInOutCell = `
+              <div class="store-photos-cell">
+                ${visit.check_in_photo ? `
+                  <div class="photo-with-label">
+                    <img src="${visit.check_in_photo}" class="cell-photo" />
+                    <span class="label-in">IN</span>
+                  </div>
+                ` : ''}
+                ${visit.check_out_photo ? `
+                  <div class="photo-with-label">
+                    <img src="${visit.check_out_photo}" class="cell-photo" />
+                    <span class="label-out">OUT</span>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="photo-times">
+                ${visit.check_in_time ? format(new Date(visit.check_in_time), 'h:mm:ss a') : ''} 
+                ${visit.check_out_time ? format(new Date(visit.check_out_time), 'h:mm:ss a') : ''}
+              </div>
+            `;
           }
 
-          // Expenses
+          // Process each expense
           if (visit.expenses && visit.expenses.length > 0) {
-            visitsHTML += `<div class="expenses-section"><h4>Expenses</h4>`;
-            visit.expenses.forEach((expense: any) => {
+            visit.expenses.forEach((expense: any, expIndex: number) => {
               const vehicleDisplay = expense.vehicle_type === 'Others' && expense.vehicle_other_specify
                 ? `Others: ${expense.vehicle_other_specify}`
                 : expense.vehicle_type;
-
-              visitsHTML += `
-                <div class="expense-item">
-                  <div class="expense-photos">
-              `;
-
+              
+              const expenseTime = format(new Date(expense.created_at), 'MMM d, yyyy h:mm a');
+              
+              let photoCell = '';
               if (expense.vehicle_type === 'Personal Vehicle') {
-                if (expense.odo_start_photo) {
-                  visitsHTML += `<img src="${expense.odo_start_photo}" class="expense-photo" />`;
-                }
-                if (expense.odo_end_photo) {
-                  visitsHTML += `<img src="${expense.odo_end_photo}" class="expense-photo" />`;
-                }
+                const totalKm = expense.odo_end && expense.odo_start 
+                  ? (expense.odo_end - expense.odo_start).toFixed(0) 
+                  : '0';
+                photoCell = `
+                  <div class="odo-photos">
+                    ${expense.odo_start_photo ? `
+                      <div class="odo-item">
+                        <img src="${expense.odo_start_photo}" class="cell-photo" />
+                        <div class="odo-label">ODO Start:</div>
+                        <div class="odo-value">${expense.odo_start || '—'} km</div>
+                      </div>
+                    ` : ''}
+                    ${expense.odo_end_photo ? `
+                      <div class="odo-item">
+                        <img src="${expense.odo_end_photo}" class="cell-photo" />
+                        <div class="odo-label">ODO End:</div>
+                        <div class="odo-value">${expense.odo_end || '—'} km</div>
+                      </div>
+                    ` : ''}
+                    <div class="odo-total">Total: ${totalKm} km</div>
+                  </div>
+                `;
               } else if (expense.photo_base64) {
-                visitsHTML += `<img src="${expense.photo_base64}" class="expense-photo" />`;
+                photoCell = `<img src="${expense.photo_base64}" class="cell-photo single" />`;
               }
 
-              visitsHTML += `
-                  </div>
-                  <div class="expense-details">
-                    <div class="expense-route">${expense.from_location} → ${expense.to_location}</div>
-                    <div class="expense-vehicle">${vehicleDisplay}</div>
-              `;
-
-              if (expense.vehicle_type === 'Personal Vehicle') {
-                visitsHTML += `<div class="expense-odo">ODO: ${expense.odo_start || '—'} → ${expense.odo_end || '—'}</div>`;
-              }
-
-              visitsHTML += `
-                    <div class="expense-fare">${expense.odo_pending ? 'Fare TBD' : '₱' + (expense.fare?.toFixed(2) || '0.00')}</div>
-                  </div>
-                </div>
+              rowsHTML += `
+                <tr>
+                  ${expIndex === 0 ? `<td rowspan="${visit.expenses.length}" class="store-cell">${visit.store_destination}</td>` : ''}
+                  ${expIndex === 0 ? `<td rowspan="${visit.expenses.length}" class="store-inout-cell">${storeInOutCell}</td>` : ''}
+                  <td class="from-to-cell">
+                    <div>${expense.from_location} -> ${expense.to_location}</div>
+                    <div class="expense-time">${expenseTime}</div>
+                  </td>
+                  <td class="vehicle-cell">${vehicleDisplay}</td>
+                  <td class="photo-cell">${photoCell}</td>
+                  <td class="fare-cell">${expense.odo_pending ? 'TBD' : 'P' + (expense.fare?.toFixed(2) || '0.00')}</td>
+                </tr>
               `;
             });
-            visitsHTML += `</div>`;
+          } else {
+            rowsHTML += `
+              <tr>
+                <td class="store-cell">${visit.store_destination}</td>
+                <td class="store-inout-cell">${storeInOutCell}</td>
+                <td class="from-to-cell">-</td>
+                <td class="vehicle-cell">-</td>
+                <td class="photo-cell">-</td>
+                <td class="fare-cell">P0.00</td>
+              </tr>
+            `;
           }
 
-          // Meal Allowance & Parking Fee
-          if ((visit.meal_allowance && visit.meal_allowance > 0) || (visit.parking_fee && visit.parking_fee > 0)) {
-            visitsHTML += `<div class="allowances">`;
-            if (visit.meal_allowance && visit.meal_allowance > 0) {
-              visitsHTML += `<div class="allowance-item"><span>Meal Allowance</span><span>₱${visit.meal_allowance.toFixed(2)}</span></div>`;
-            }
-            if (visit.parking_fee && visit.parking_fee > 0) {
-              visitsHTML += `<div class="allowance-item"><span>Parking Fee</span><span>₱${visit.parking_fee.toFixed(2)}</span></div>`;
-            }
-            visitsHTML += `</div>`;
+          // Add Meal Allowance row if exists
+          if (visit.meal_allowance && visit.meal_allowance > 0) {
+            rowsHTML += `
+              <tr class="allowance-row">
+                <td class="allowance-label">Meal Allowance</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="fare-cell">P${visit.meal_allowance.toFixed(2)}</td>
+              </tr>
+            `;
           }
 
-          visitsHTML += `</div>`;
+          // Add Parking Fee row if exists
+          if (visit.parking_fee && visit.parking_fee > 0) {
+            rowsHTML += `
+              <tr class="allowance-row">
+                <td class="allowance-label">Parking Fee</td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td class="fare-cell">P${visit.parking_fee.toFixed(2)}</td>
+              </tr>
+            `;
+          }
         });
 
-        visitsHTML += `</div>`;
+        // Day Total row
+        rowsHTML += `
+          <tr class="day-total-row">
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td class="day-total-label">Day Total:</td>
+            <td class="day-total-value">P${dayTotal.toFixed(2)}</td>
+          </tr>
+        `;
+
+        daysHTML += `
+          <div class="day-section">
+            <h2 class="day-header">${dateFormatted} &nbsp; ${timeFormatted}</h2>
+            <table class="expense-table">
+              <thead>
+                <tr>
+                  <th class="col-store">Store</th>
+                  <th class="col-inout">Store IN / OUT</th>
+                  <th class="col-fromto">From -> To</th>
+                  <th class="col-vehicle">Vehicle</th>
+                  <th class="col-photo">Photo(s)</th>
+                  <th class="col-fare">Fare</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHTML}
+              </tbody>
+            </table>
+          </div>
+        `;
       });
 
     return `
@@ -232,80 +287,102 @@ export default function ReportsScreen() {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; color: #111827; }
+          body { font-family: Arial, sans-serif; padding: 30px; color: #333; font-size: 12px; }
           
-          .header { text-align: center; margin-bottom: 30px; border-bottom: 3px solid #F59E0B; padding-bottom: 20px; }
-          .logo { width: 120px; height: auto; margin-bottom: 10px; }
-          .company-name { font-size: 28px; font-weight: bold; color: #F59E0B; margin-bottom: 5px; }
-          .report-title { font-size: 20px; font-weight: 600; color: #374151; margin-bottom: 10px; }
-          .report-meta { font-size: 14px; color: #6B7280; }
-          .report-meta div { margin: 3px 0; }
+          .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 3px solid #333; }
+          .logo-section { display: flex; align-items: center; gap: 10px; }
+          .logo-icon { width: 50px; height: 50px; }
+          .company-name { font-size: 28px; font-weight: bold; color: #1E90FF; }
+          .company-subtitle { font-size: 12px; color: #666; }
           
-          .grand-total { background: #111827; color: white; padding: 20px; border-radius: 12px; margin-bottom: 30px; text-align: center; }
-          .grand-total-label { font-size: 14px; color: #9CA3AF; letter-spacing: 1px; }
-          .grand-total-amount { font-size: 36px; font-weight: bold; margin: 10px 0; }
-          .grand-total-subtext { font-size: 14px; color: #9CA3AF; }
+          .report-info { text-align: right; }
+          .report-title { font-size: 24px; font-weight: bold; color: #333; margin-bottom: 10px; }
+          .report-meta { font-size: 12px; color: #666; line-height: 1.6; }
           
-          .day-section { margin-bottom: 30px; page-break-inside: avoid; }
-          .day-header { display: flex; justify-content: space-between; align-items: center; background: #F59E0B; color: white; padding: 12px 16px; border-radius: 8px 8px 0 0; }
-          .day-date { font-weight: 600; font-size: 16px; }
-          .day-total { font-weight: 700; font-size: 18px; }
+          .day-section { margin-bottom: 30px; }
+          .day-header { font-size: 16px; font-weight: bold; color: #333; margin-bottom: 10px; }
           
-          .visit-card { background: #F9FAFB; border: 1px solid #E5E7EB; border-top: none; padding: 16px; margin-bottom: 2px; }
-          .visit-card:last-child { border-radius: 0 0 8px 8px; }
-          .visit-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #E5E7EB; padding-bottom: 8px; }
-          .store-name { font-size: 18px; font-weight: 700; color: #111827; }
-          .visit-time { font-size: 14px; color: #6B7280; }
+          .expense-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          .expense-table th { background: #F59E0B; color: white; padding: 10px 8px; text-align: left; font-size: 12px; font-weight: 600; }
+          .expense-table td { padding: 10px 8px; border: 1px solid #ddd; vertical-align: top; }
           
-          .store-photos { display: flex; gap: 12px; margin-bottom: 16px; }
-          .photo-item { text-align: center; }
-          .store-photo { width: 120px; height: 90px; object-fit: cover; border-radius: 8px; border: 2px solid #E5E7EB; }
-          .photo-label { display: block; font-size: 11px; color: #6B7280; margin-top: 4px; }
+          .col-store { width: 12%; }
+          .col-inout { width: 18%; }
+          .col-fromto { width: 20%; }
+          .col-vehicle { width: 14%; }
+          .col-photo { width: 22%; }
+          .col-fare { width: 14%; text-align: right; }
           
-          .expenses-section h4 { font-size: 14px; color: #374151; margin-bottom: 10px; border-bottom: 1px dashed #D1D5DB; padding-bottom: 5px; }
-          .expense-item { display: flex; gap: 12px; padding: 10px; background: white; border-radius: 8px; margin-bottom: 8px; border: 1px solid #E5E7EB; }
-          .expense-photos { display: flex; gap: 4px; }
-          .expense-photo { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; }
-          .expense-details { flex: 1; }
-          .expense-route { font-weight: 600; font-size: 14px; color: #111827; margin-bottom: 4px; }
-          .expense-vehicle { font-size: 12px; color: #6B7280; margin-bottom: 2px; }
-          .expense-odo { font-size: 12px; color: #374151; margin-bottom: 2px; }
-          .expense-fare { font-size: 14px; font-weight: 700; color: #10B981; }
+          .store-cell { font-weight: 600; }
+          .fare-cell { text-align: right; font-weight: 600; }
           
-          .allowances { background: #ECFDF5; padding: 10px; border-radius: 8px; margin-top: 10px; }
-          .allowance-item { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
-          .allowance-item span:last-child { font-weight: 600; color: #10B981; }
+          .store-photos-cell { display: flex; gap: 5px; }
+          .photo-with-label { text-align: center; }
+          .cell-photo { width: 60px; height: 45px; object-fit: cover; border: 1px solid #ddd; }
+          .cell-photo.single { width: 70px; height: 55px; }
+          .label-in { display: block; font-size: 10px; color: #10B981; font-weight: bold; }
+          .label-out { display: block; font-size: 10px; color: #EF4444; font-weight: bold; }
+          .photo-times { font-size: 9px; color: #666; margin-top: 3px; }
           
-          .footer { text-align: center; margin-top: 40px; padding-top: 20px; border-top: 2px solid #E5E7EB; font-size: 12px; color: #9CA3AF; }
+          .from-to-cell { }
+          .expense-time { font-size: 10px; color: #666; margin-top: 3px; }
+          
+          .odo-photos { }
+          .odo-item { margin-bottom: 8px; }
+          .odo-label { font-size: 10px; color: #666; }
+          .odo-value { font-size: 11px; font-weight: 600; }
+          .odo-total { font-size: 11px; color: #10B981; font-weight: bold; margin-top: 5px; }
+          
+          .allowance-row td { background: #f9f9f9; }
+          .allowance-label { font-weight: 600; }
+          
+          .day-total-row td { border-top: 2px solid #333; }
+          .day-total-label { text-align: right; font-weight: bold; }
+          .day-total-value { text-align: right; font-weight: bold; font-size: 14px; }
+          
+          .grand-total-section { margin-top: 40px; padding-top: 20px; border-top: 3px solid #F59E0B; text-align: center; }
+          .grand-total-title { font-size: 20px; font-weight: bold; margin-bottom: 5px; }
+          .grand-total-amount { font-size: 28px; font-weight: bold; color: #333; }
+          .grand-total-meta { font-size: 12px; color: #666; margin-top: 10px; }
           
           @media print {
-            body { padding: 10px; }
+            body { padding: 15px; }
             .day-section { page-break-inside: avoid; }
           }
         </style>
       </head>
       <body>
         <div class="header">
-          <div class="company-name">BURLINGTON</div>
-          <div class="report-title">Roving Expense Report</div>
-          <div class="report-meta">
-            <div><strong>Prepared by:</strong> ${userName}</div>
-            <div><strong>Period:</strong> ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
-            <div><strong>Generated:</strong> ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
+          <div class="logo-section">
+            <svg class="logo-icon" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="50" height="50" fill="#1E90FF"/>
+              <rect x="5" y="10" width="8" height="30" fill="white"/>
+              <rect x="18" y="10" width="8" height="30" fill="white"/>
+              <rect x="31" y="10" width="8" height="30" fill="white"/>
+              <rect x="5" y="22" width="34" height="6" fill="white"/>
+            </svg>
+            <div>
+              <div class="company-name">Burlington</div>
+              <div class="company-subtitle">Industries Philippines, Inc.</div>
+            </div>
+          </div>
+          <div class="report-info">
+            <div class="report-title">Roving Expense Report</div>
+            <div class="report-meta">
+              <div>Prepared by: ${userName}</div>
+              <div>Date Range: ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
+              <div>Generated: ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
+            </div>
           </div>
         </div>
         
-        <div class="grand-total">
-          <div class="grand-total-label">GRAND TOTAL</div>
-          <div class="grand-total-amount">₱${reportData.stats.total_expenses.toFixed(2)}</div>
-          <div class="grand-total-subtext">${reportData.visits.length} store visit${reportData.visits.length !== 1 ? 's' : ''}</div>
-        </div>
+        ${daysHTML}
         
-        ${visitsHTML}
-        
-        <div class="footer">
-          <p>This report was generated by Roving Expenses App</p>
-          <p>© ${new Date().getFullYear()} Burlington</p>
+        <div class="grand-total-section">
+          <div class="grand-total-title">Grand Total: P${reportData.stats.total_expenses.toFixed(2)}</div>
+          <div class="grand-total-meta">
+            ${reportData.visits.length} store visit(s) | ${totalDays} day(s)
+          </div>
         </div>
       </body>
       </html>
@@ -313,11 +390,16 @@ export default function ReportsScreen() {
   };
 
   const exportToPDF = async () => {
-    if (!reportData) return;
+    if (!reportData || !startDate || !endDate) return;
 
     setExporting(true);
     try {
       const html = generatePDFHTML();
+      const userName = settings?.full_name || 'User';
+      const startDateFormatted = format(startDate, 'MMM d, yyyy');
+      const endDateFormatted = format(endDate, 'MMM d, yyyy');
+      const fileName = `${userName} (${startDateFormatted} - ${endDateFormatted})`;
+      
       const { uri } = await Print.printToFileAsync({
         html,
         base64: false,
@@ -326,7 +408,7 @@ export default function ReportsScreen() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
           mimeType: 'application/pdf',
-          dialogTitle: 'Share Expense Report',
+          dialogTitle: fileName,
           UTI: 'com.adobe.pdf',
         });
       } else {
