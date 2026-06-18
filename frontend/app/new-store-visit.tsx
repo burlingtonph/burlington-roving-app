@@ -209,11 +209,6 @@ export default function NewStoreVisitScreen() {
       return;
     }
 
-    if (hasPendingODO) {
-      Alert.alert('Error', 'Please complete pending ODO End before saving');
-      return;
-    }
-
     const parkingAmount = parseFloat(parkingFee);
     if (parkingFee && parkingAmount > 25) {
       Alert.alert('Error', 'Parking fee cannot exceed ₱25.00');
@@ -522,19 +517,17 @@ export default function NewStoreVisitScreen() {
             ))}
 
             <TouchableOpacity
-              style={[styles.addExpenseButton, (hasPendingODO || !storeDestination.trim()) && styles.buttonDisabled]}
+              style={[styles.addExpenseButton, !storeDestination.trim() && styles.buttonDisabled]}
               onPress={addExpenseItem}
-              disabled={hasPendingODO || !storeDestination.trim()}
+              disabled={!storeDestination.trim()}
             >
               <MaterialCommunityIcons name="plus" size={20} color="#F59E0B" />
               <Text style={styles.addExpenseButtonText}>Add Expense Item</Text>
             </TouchableOpacity>
 
-            {(hasPendingODO || !storeDestination.trim()) && (
+            {!storeDestination.trim() && (
               <Text style={styles.warningText}>
-                {!storeDestination.trim() 
-                  ? 'Please enter store destination first'
-                  : 'Complete the pending ODO End before adding a new expense item.'}
+                Please enter store destination first
               </Text>
             )}
           </View>

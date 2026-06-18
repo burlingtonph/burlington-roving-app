@@ -30,6 +30,7 @@ export default function ODOEndScreen() {
   const [showCamera, setShowCamera] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraRef, setCameraRef] = useState<any>(null);
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -56,6 +57,10 @@ export default function ODOEndScreen() {
     setLoading(false);
   };
 
+  const toggleCameraFacing = () => {
+    setCameraFacing(current => (current === 'back' ? 'front' : 'back'));
+  };
+
   const openCamera = async () => {
     if (!permission?.granted) {
       const result = await requestPermission();
@@ -64,7 +69,6 @@ export default function ODOEndScreen() {
         return;
       }
     }
-
     setShowCamera(true);
   };
 
@@ -99,14 +103,45 @@ export default function ODOEndScreen() {
     return kmTraveled * settings.per_km_rate;
   };
 
+  const performSave = async () => {
+    setSaving(true);
+    try {
+      const fare = calculateFare();
+      const response = await fetch(
+        `${BACKEND_URL}/api/store-visits/${visitId}/expenses/${expenseId}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            odo_end: parseFloat(odoEnd),
+            odo_end_photo: odoEndPhoto,
+            fare: fare,
+            odo_pending: false,
+          }),
+        }
+      );
+
+      if (response.ok) {
+        router.back();
+      } else {
+        const error = await response.json();
+        Alert.alert('Error', error.detail || 'Failed to update expense');
+      }
+    } catch (error) {
+      console.error('Error saving ODO End:', error);
+      Alert.alert('Error', 'Failed to save ODO End');
+    }
+    setSaving(false);
+  };
+
   const saveODOEnd = () => {
     if (!odoEndPhoto) {
-      Alert.alert('Error', 'Please take ODO End photo');
+      Alert.alert('Required', 'Please take ODO End photo');
       return;
     }
 
     if (!odoEnd || parseFloat(odoEnd) <= 0) {
-      Alert.alert('Error', 'Please enter valid ODO End reading');
+      Alert.alert('Required', 'Please enter valid ODO End reading');
       return;
     }
 
@@ -116,69 +151,43 @@ export default function ODOEndScreen() {
     }
 
     const fare = calculateFare();
+    const distance = parseFloat(odoEnd) - expense.odo_start;
 
-    Alert.alert(
-      'Complete Trip',
-      `ODO Start: ${expense.odo_start} km\nODO End: ${odoEnd} km\nDistance: ${(
-        parseFloat(odoEnd) - expense.odo_start
-      ).toFixed(2)} km\nFare: ₱${fare.toFixed(2)}\n\nConfirm and compute fare?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm',
-          onPress: async () => {
-            setSaving(true);
-            try {
-              const response = await fetch(
-                `${BACKEND_URL}/api/store-visits/${visitId}/expenses/${expenseId}`,
-                {
-                  method: 'PUT',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    odo_end: parseFloat(odoEnd),
-                    odo_end_photo: odoEndPhoto,
-                    fare: fare,
-                    odo_pending: false,
-                  }),
-                }
-              );
-
-              if (response.ok) {
-                Alert.alert('Success', 'Trip completed and fare calculated', [
-                  {
-                    text: 'OK',
-                    onPress: () => router.back(),
-                  },
-                ]);
-              } else {
-                const error = await response.json();
-                Alert.alert('Error', error.detail || 'Failed to update expense');
-              }
-            } catch (error) {
-              console.error('Error saving ODO End:', error);
-              Alert.alert('Error', 'Failed to save ODO End');
-            }
-            setSaving(false);
-          },
-        },
-      ]
-    );
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Distance: ${distance.toFixed(2)} km\nFare: ₱${fare.toFixed(2)}\n\nConfirm and compute fare?`)) {
+        performSave();
+      }
+    } else {
+      Alert.alert(
+        'Complete Trip',
+        `Distance: ${distance.toFixed(2)} km\nFare: ₱${fare.toFixed(2)}\n\nConfirm and compute fare?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Confirm', onPress: performSave },
+        ]
+      );
+    }
   };
 
   if (showCamera) {
     return (
       <View style={styles.cameraContainer}>
-        <CameraView style={styles.camera} ref={(ref) => setCameraRef(ref)} facing="back">
+        <CameraView style={styles.camera} ref={(ref) => setCameraRef(ref)} facing={cameraFacing}>
           <SafeAreaView style={styles.cameraOverlay}>
             <View style={styles.cameraHeader}>
               <TouchableOpacity
                 style={styles.cameraCloseButton}
                 onPress={() => setShowCamera(false)}
               >
-                <MaterialCommunityIcons name="close" size={24} color="#FFFFFF" />
+                <MaterialCommunityIcons name="close" size={28} color="#FFFFFF" />
               </TouchableOpacity>
               <Text style={styles.cameraTitle}>Take ODO End Photo</Text>
-              <View style={{ width: 32 }} />
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={toggleCameraFacing}
+              >
+                <MaterialCommunityIcons name="camera-flip" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.cameraControls}>
@@ -212,109 +221,74 @@ export default function ODOEndScreen() {
     );
   }
 
-  const fare = calculateFare();
-
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <MaterialCommunityIcons name="close" size={22} color="#111827" />
+            <MaterialCommunityIcons name="arrow-left" size={24} color="#111827" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Complete Trip</Text>
+          <Text style={styles.headerTitle}>ODO End — Personal Vehicle</Text>
           <View style={{ width: 32 }} />
         </View>
 
         <ScrollView style={styles.content}>
-          {/* Trip Info */}
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>From → To</Text>
-              <Text style={styles.infoValue}>
-                {expense.from_location} → {expense.to_location}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Vehicle Type</Text>
-              <Text style={styles.infoValue}>{expense.vehicle_type}</Text>
-            </View>
-          </View>
-
-          {/* ODO Start (Already completed) */}
-          <View style={styles.odoCard}>
-            <View style={styles.odoHeader}>
-              <MaterialCommunityIcons name="gauge" size={20} color="#10B981" />
-              <Text style={styles.odoTitle}>Trip Started</Text>
-              <MaterialCommunityIcons name="check-circle" size={18} color="#10B981" />
-            </View>
-
-            {expense.odo_start_photo && (
-              <Image source={{ uri: expense.odo_start_photo }} style={styles.odoPhoto} />
-            )}
-
-            <View style={styles.odoReading}>
-              <Text style={styles.odoReadingLabel}>ODO Start</Text>
-              <Text style={styles.odoReadingValue}>{expense.odo_start} km</Text>
+          {/* Trip Started Card */}
+          <View style={styles.tripCard}>
+            <Text style={styles.tripCardLabel}>TRIP STARTED</Text>
+            <View style={styles.tripCardContent}>
+              {expense.odo_start_photo && (
+                <Image source={{ uri: expense.odo_start_photo }} style={styles.tripPhoto} />
+              )}
+              <View style={styles.tripInfo}>
+                <Text style={styles.tripRoute}>
+                  {expense.from_location} → {expense.to_location}
+                </Text>
+                <Text style={styles.tripOdoStart}>
+                  ODO Start: <Text style={styles.tripOdoValue}>{expense.odo_start} km</Text>
+                </Text>
+              </View>
             </View>
           </View>
 
-          {/* ODO End (To be completed) */}
-          <View style={[styles.odoCard, styles.odoCardActive]}>
-            <View style={styles.odoHeader}>
-              <MaterialCommunityIcons name="gauge" size={20} color="#F59E0B" />
-              <Text style={styles.odoTitle}>Complete Trip</Text>
+          {/* ODO End Photo Section */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <MaterialCommunityIcons name="camera" size={20} color="#111827" />
+              <Text style={styles.sectionTitle}>ODO End Photo</Text>
+              <Text style={styles.required}>*</Text>
             </View>
-
-            {/* ODO End Photo */}
+            
             <TouchableOpacity
               style={[styles.photoButton, odoEndPhoto && styles.photoButtonActive]}
               onPress={openCamera}
             >
               {odoEndPhoto ? (
-                <Image source={{ uri: odoEndPhoto }} style={styles.odoPhoto} />
+                <Image source={{ uri: odoEndPhoto }} style={styles.photoPreview} />
               ) : (
                 <>
-                  <MaterialCommunityIcons name="camera-outline" size={32} color="#9CA3AF" />
+                  <MaterialCommunityIcons name="camera-outline" size={48} color="#D1D5DB" />
                   <Text style={styles.photoButtonText}>Tap to take ODO End photo</Text>
                 </>
               )}
             </TouchableOpacity>
+          </View>
 
-            {/* ODO End Reading */}
-            <View style={styles.inputSection}>
-              <Text style={styles.inputLabel}>Odometer End Reading (km)</Text>
-              <TextInput
-                style={styles.input}
-                value={odoEnd}
-                onChangeText={setOdoEnd}
-                placeholder="Enter ODO End reading"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="decimal-pad"
-              />
-            </View>
-
-            {/* Calculation Preview */}
-            {odoEnd && parseFloat(odoEnd) > expense.odo_start && (
-              <View style={styles.calculationCard}>
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Distance Traveled</Text>
-                  <Text style={styles.calcValue}>
-                    {(parseFloat(odoEnd) - expense.odo_start).toFixed(2)} km
-                  </Text>
-                </View>
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Rate per km</Text>
-                  <Text style={styles.calcValue}>₱{settings?.per_km_rate.toFixed(2)}</Text>
-                </View>
-                <View style={[styles.calcRow, styles.calcRowTotal]}>
-                  <Text style={styles.calcLabelTotal}>Total Fare</Text>
-                  <Text style={styles.calcValueTotal}>₱{fare.toFixed(2)}</Text>
-                </View>
-              </View>
-            )}
+          {/* ODO End Reading Section */}
+          <View style={styles.inputCard}>
+            <Text style={styles.inputCardLabel}>ODOMETER END READING</Text>
+            <TextInput
+              style={styles.input}
+              value={odoEnd}
+              onChangeText={setOdoEnd}
+              placeholder="Enter ODO End (km)"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="decimal-pad"
+            />
           </View>
 
           {/* Save Button */}
@@ -323,7 +297,7 @@ export default function ODOEndScreen() {
             onPress={saveODOEnd}
             disabled={saving}
           >
-            <MaterialCommunityIcons name="calculator" size={18} color="#FFFFFF" />
+            <MaterialCommunityIcons name="check" size={20} color="#FFFFFF" />
             <Text style={styles.saveButtonText}>
               {saving ? 'Saving...' : 'Save ODO End & Compute Fare'}
             </Text>
@@ -337,13 +311,14 @@ export default function ODOEndScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#F3F4F6',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 12,
+    padding: 16,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
@@ -357,7 +332,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    padding: 16,
   },
   loadingContainer: {
     flex: 1,
@@ -368,169 +343,130 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
   },
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-    margin: 12,
-    padding: 12,
-    borderRadius: 10,
-    gap: 10,
+  tripCard: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
   },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  infoLabel: {
+  tripCardLabel: {
     fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  infoValue: {
-    fontSize: 13,
-    color: '#111827',
-    fontWeight: '600',
-  },
-  odoCard: {
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: 12,
+    fontWeight: '700',
+    color: '#D97706',
+    letterSpacing: 0.5,
     marginBottom: 12,
-    padding: 12,
-    borderRadius: 10,
   },
-  odoCardActive: {
-    borderWidth: 2,
-    borderColor: '#F59E0B',
-  },
-  odoHeader: {
+  tripCardContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
   },
-  odoTitle: {
+  tripPhoto: {
+    width: 100,
+    height: 70,
+    borderRadius: 8,
+    backgroundColor: '#E5E7EB',
+  },
+  tripInfo: {
     flex: 1,
+    marginLeft: 16,
+  },
+  tripRoute: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 6,
+  },
+  tripOdoStart: {
     fontSize: 14,
+    color: '#D97706',
+  },
+  tripOdoValue: {
     fontWeight: '700',
-    color: '#111827',
   },
-  odoPhoto: {
-    width: '100%',
-    height: 140,
-    borderRadius: 8,
-    resizeMode: 'cover',
-    marginBottom: 10,
+  section: {
+    marginBottom: 16,
   },
-  odoReading: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F3F4F6',
-    padding: 10,
-    borderRadius: 8,
+    marginBottom: 12,
+    gap: 6,
   },
-  odoReadingLabel: {
-    fontSize: 12,
-    color: '#6B7280',
-    fontWeight: '500',
-  },
-  odoReadingValue: {
-    fontSize: 16,
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
     color: '#111827',
-    fontWeight: '700',
+  },
+  required: {
+    fontSize: 14,
+    color: '#EF4444',
+    fontWeight: '600',
   },
   photoButton: {
     borderWidth: 2,
-    borderColor: '#E5E7EB',
+    borderColor: '#D1D5DB',
     borderStyle: 'dashed',
-    borderRadius: 10,
-    padding: 20,
+    borderRadius: 12,
+    padding: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 140,
-    marginBottom: 12,
+    backgroundColor: '#FFFFFF',
+    minHeight: 160,
   },
   photoButtonActive: {
     borderStyle: 'solid',
     borderColor: '#F59E0B',
     padding: 0,
+    overflow: 'hidden',
   },
   photoButtonText: {
-    fontSize: 13,
-    color: '#6B7280',
-    marginTop: 8,
+    fontSize: 14,
+    color: '#9CA3AF',
+    marginTop: 12,
   },
-  inputSection: {
+  photoPreview: {
+    width: '100%',
+    height: 160,
+    borderRadius: 10,
+    resizeMode: 'cover',
+  },
+  inputCard: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 24,
+  },
+  inputCardLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#D97706',
+    letterSpacing: 0.5,
     marginBottom: 12,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#111827',
-    marginBottom: 8,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: '#FCD34D',
     borderRadius: 8,
-    padding: 10,
-    fontSize: 13,
+    padding: 14,
+    fontSize: 16,
     color: '#111827',
     backgroundColor: '#FFFFFF',
-  },
-  calculationCard: {
-    backgroundColor: '#FEF3C7',
-    padding: 12,
-    borderRadius: 8,
-    gap: 8,
-  },
-  calcRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  calcRowTotal: {
-    paddingTop: 8,
-    borderTopWidth: 2,
-    borderTopColor: '#F59E0B',
-    marginTop: 4,
-  },
-  calcLabel: {
-    fontSize: 12,
-    color: '#92400E',
-    fontWeight: '500',
-  },
-  calcValue: {
-    fontSize: 13,
-    color: '#92400E',
-    fontWeight: '600',
-  },
-  calcLabelTotal: {
-    fontSize: 14,
-    color: '#92400E',
-    fontWeight: '700',
-  },
-  calcValueTotal: {
-    fontSize: 18,
-    color: '#92400E',
-    fontWeight: 'bold',
   },
   saveButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#F59E0B',
-    marginHorizontal: 12,
-    marginTop: 4,
+    padding: 16,
+    borderRadius: 12,
+    gap: 8,
     marginBottom: 24,
-    padding: 12,
-    borderRadius: 10,
-    gap: 6,
   },
   saveButtonDisabled: {
     backgroundColor: '#D1D5DB',
   },
   saveButtonText: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -554,30 +490,33 @@ const styles = StyleSheet.create({
   cameraCloseButton: {
     padding: 4,
   },
+  cameraFlipButton: {
+    padding: 4,
+  },
   cameraTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: '#FFFFFF',
   },
   cameraControls: {
     position: 'absolute',
-    bottom: 32,
+    bottom: 40,
     left: 0,
     right: 0,
     alignItems: 'center',
   },
   captureButton: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   captureButtonInner: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: '#FFFFFF',
   },
 });

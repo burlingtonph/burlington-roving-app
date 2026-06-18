@@ -291,11 +291,6 @@ export default function EditStoreVisitScreen() {
   };
 
   const updateStoreVisit = () => {
-    if (hasPendingODO) {
-      Alert.alert('Error', 'Complete all pending ODO End before updating');
-      return;
-    }
-
     if (Platform.OS === 'web') {
       if (window.confirm('Are you sure you want to update this store visit?')) {
         performUpdate();
@@ -340,11 +335,6 @@ export default function EditStoreVisitScreen() {
   };
 
   const endVisit = () => {
-    if (hasPendingODO) {
-      Alert.alert('Error', 'Complete all pending ODO End before ending visit');
-      return;
-    }
-
     if (!checkOutPhoto) {
       Alert.alert('Required', 'Please take Store OUT photo before ending visit');
       return;
@@ -627,22 +617,13 @@ export default function EditStoreVisitScreen() {
             ))}
 
             {visit.is_active && (
-              <>
-                <TouchableOpacity
-                  style={[styles.addExpenseButton, hasPendingODO && styles.buttonDisabled]}
-                  onPress={addExpense}
-                  disabled={hasPendingODO}
-                >
-                  <MaterialCommunityIcons name="plus" size={20} color="#F59E0B" />
-                  <Text style={styles.addExpenseButtonText}>Add Expense Item</Text>
-                </TouchableOpacity>
-
-                {hasPendingODO && (
-                  <Text style={styles.warningText}>
-                    Complete pending ODO End before adding new expense
-                  </Text>
-                )}
-              </>
+              <TouchableOpacity
+                style={styles.addExpenseButton}
+                onPress={addExpense}
+              >
+                <MaterialCommunityIcons name="plus" size={20} color="#F59E0B" />
+                <Text style={styles.addExpenseButtonText}>Add Expense Item</Text>
+              </TouchableOpacity>
             )}
           </View>
 
@@ -702,9 +683,9 @@ export default function EditStoreVisitScreen() {
           {visit.is_active && (
             <>
               <TouchableOpacity
-                style={[styles.updateButton, (updating || hasPendingODO) && styles.buttonDisabled]}
+                style={[styles.updateButton, updating && styles.buttonDisabled]}
                 onPress={updateStoreVisit}
-                disabled={updating || hasPendingODO}
+                disabled={updating}
               >
                 <MaterialCommunityIcons name="content-save" size={18} color="#FFFFFF" />
                 <Text style={styles.updateButtonText}>
@@ -713,9 +694,9 @@ export default function EditStoreVisitScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[styles.endVisitButton, (hasPendingODO || !checkOutPhoto) && styles.buttonDisabled]}
+                style={[styles.endVisitButton, !checkOutPhoto && styles.buttonDisabled]}
                 onPress={endVisit}
-                disabled={hasPendingODO || !checkOutPhoto}
+                disabled={!checkOutPhoto}
               >
                 <MaterialCommunityIcons name="check-circle" size={18} color="#FFFFFF" />
                 <Text style={styles.endVisitButtonText}>End Store Visit</Text>
