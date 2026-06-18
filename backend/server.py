@@ -68,6 +68,10 @@ class Settings(BaseModel):
 class StoreVisitCreate(BaseModel):
     store_destination: str
     visit_date: datetime
+    check_in_time: Optional[datetime] = None
+    check_out_time: Optional[datetime] = None
+    check_in_photo: Optional[str] = None
+    check_out_photo: Optional[str] = None
     meal_allowance: Optional[float] = None
     parking_fee: Optional[float] = None
 

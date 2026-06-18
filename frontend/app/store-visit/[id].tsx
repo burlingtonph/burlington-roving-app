@@ -262,14 +262,28 @@ export default function EditStoreVisitScreen() {
 
   const performEndVisit = async () => {
     try {
+      // Save all photos and data when ending the visit
+      const payload = {
+        check_in_time: checkInTime?.toISOString(),
+        check_out_time: checkOutTime?.toISOString(),
+        check_in_photo: checkInPhoto,
+        check_out_photo: checkOutPhoto,
+        meal_allowance: mealAllowance ? parseFloat(mealAllowance) : null,
+        parking_fee: parkingFee ? parseFloat(parkingFee) : null,
+        is_active: false,
+      };
+
       const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_active: false }),
+        body: JSON.stringify(payload),
       });
 
       if (response.ok) {
         router.replace('/(tabs)');
+      } else {
+        const error = await response.json();
+        Alert.alert('Error', error.detail || 'Failed to end visit');
       }
     } catch (error) {
       console.error('Error ending visit:', error);
