@@ -46,6 +46,32 @@ export default function StoreVisitDetailScreen() {
     setRefreshing(false);
   }, [visitId]);
 
+  const deleteVisitConfirm = () => {
+    Alert.alert('Delete Store Visit', 'Are you sure you want to delete this store visit?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`, {
+              method: 'DELETE',
+            });
+
+            if (response.ok) {
+              Alert.alert('Success', 'Store visit deleted', [
+                { text: 'OK', onPress: () => router.replace('/(tabs)') },
+              ]);
+            }
+          } catch (error) {
+            console.error('Error deleting visit:', error);
+            Alert.alert('Error', 'Failed to delete visit');
+          }
+        },
+      },
+    ]);
+  };
+
   const addExpense = () => {
     const hasPendingODO = visit?.expenses?.some((exp: any) => exp.odo_pending);
     
@@ -168,8 +194,10 @@ export default function StoreVisitDetailScreen() {
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
           <MaterialCommunityIcons name="arrow-left" size={22} color="#111827" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Store Visit</Text>
-        <View style={{ width: 32 }} />
+        <Text style={styles.headerTitle}>Edit Store Visit</Text>
+        <TouchableOpacity onPress={() => deleteVisitConfirm()} style={styles.deleteButton}>
+          <MaterialCommunityIcons name="delete-outline" size={22} color="#EF4444" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -352,7 +380,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  backButton: {
+  deleteButton: {
     padding: 4,
   },
   headerTitle: {

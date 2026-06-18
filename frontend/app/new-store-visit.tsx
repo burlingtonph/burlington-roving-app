@@ -150,17 +150,63 @@ export default function NewStoreVisitScreen() {
     }
   };
 
+  const performSave = async () => {
+    setLoading(true);
+    try {
+      const payload = {
+        store_destination: storeDestination,
+        visit_date: visitDate.toISOString(),
+        check_in_time: checkInTime?.toISOString(),
+        check_out_time: checkOutTime?.toISOString(),
+        check_in_photo: checkInPhoto,
+        check_out_photo: checkOutPhoto,
+        meal_allowance: mealAllowance ? parseFloat(mealAllowance) : null,
+        parking_fee: parkingFee ? parseFloat(parkingFee) : null,
+      };
+
+      const response = await fetch(`${BACKEND_URL}/api/store-visits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      if (response.ok) {
+        const visitData = await response.json();
+        
+        // Add expenses to the visit if any
+        if (expenses.length > 0) {
+          for (const expense of expenses) {
+            // Remove temp ID and fields before sending to backend
+            const { id, created_at, ...expenseData } = expense;
+            await fetch(`${BACKEND_URL}/api/store-visits/${visitData.id}/expenses`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(expenseData),
+            });
+          }
+          // Clear temp expenses from AsyncStorage
+          await AsyncStorage.removeItem(TEMP_EXPENSES_KEY);
+        }
+        
+        // Navigate immediately to home
+        router.replace('/(tabs)');
+      } else {
+        const error = await response.json();
+        Alert.alert('Error', error.detail || 'Failed to create store visit');
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error('Error saving store visit:', error);
+      Alert.alert('Error', 'Failed to save store visit');
+      setLoading(false);
+    }
+  };
+
   const saveStoreVisit = async () => {
     if (!storeDestination.trim()) {
       Alert.alert('Error', 'Please enter store destination');
       return;
     }
-
-    // Store IN/OUT are NOT required anymore
-    // if (!checkInPhoto || !checkOutPhoto) {
-    //   Alert.alert('Error', 'Please take both Check-IN and Check-OUT photos before saving');
-    //   return;
-    // }
 
     if (hasPendingODO) {
       Alert.alert('Error', 'Please complete pending ODO End before saving');
@@ -173,70 +219,24 @@ export default function NewStoreVisitScreen() {
       return;
     }
 
-    Alert.alert(
-      'Save Store Visit',
-      'Are you sure you want to save this store visit?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Save',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              const payload = {
-                store_destination: storeDestination,
-                visit_date: visitDate.toISOString(),
-                check_in_time: checkInTime?.toISOString(),
-                check_out_time: checkOutTime?.toISOString(),
-                check_in_photo: checkInPhoto,
-                check_out_photo: checkOutPhoto,
-                meal_allowance: mealAllowance ? parseFloat(mealAllowance) : null,
-                parking_fee: parkingFee ? parseFloat(parkingFee) : null,
-              };
-
-              const response = await fetch(`${BACKEND_URL}/api/store-visits`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-              });
-
-              if (response.ok) {
-                const visitData = await response.json();
-                
-                // Add expenses to the visit if any
-                if (expenses.length > 0) {
-                  for (const expense of expenses) {
-                    // Remove temp ID and fields before sending to backend
-                    const { id, created_at, ...expenseData } = expense;
-                    await fetch(`${BACKEND_URL}/api/store-visits/${visitData.id}/expenses`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify(expenseData),
-                    });
-                  }
-                  // Clear temp expenses from AsyncStorage
-                  await AsyncStorage.removeItem(TEMP_EXPENSES_KEY);
-                }
-                
-                Alert.alert('Success', 'Store visit created successfully', [
-                  {
-                    text: 'OK',
-                    onPress: () => router.replace(`/store-visit/${visitData.id}`),
-                  },
-                ]);
-              } else {
-                const error = await response.json();
-                Alert.alert('Error', error.detail || 'Failed to create store visit');
-              }
-            } catch (error) {
-              console.error('Error saving store visit:', error);
-              Alert.alert('Error', 'Failed to save store visit');
-            }
-            setLoading(false);
+    // On web, Alert with buttons may not work properly, so use confirm
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to save this store visit?')) {
+        await performSave();
+      }
+    } else {
+      Alert.alert(
+        'Save Store Visit',
+        'Are you sure you want to save this store visit?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Save',
+            onPress: performSave,
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
   };
 
   const addExpenseItem = () => {
