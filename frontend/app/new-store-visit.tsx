@@ -13,11 +13,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { format } from 'date-fns';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback } from 'react';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const TEMP_EXPENSES_KEY = '@temp_expenses';
@@ -59,17 +60,14 @@ export default function NewStoreVisitScreen() {
 
   useEffect(() => {
     checkMealAllowanceAvailability();
-    loadTempExpenses();
-    
-    // Listen for screen focus to reload expenses
-    const unsubscribe = router.subscribe(() => {
-      loadTempExpenses();
-    });
-    
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
   }, []);
+
+  // Load expenses when screen comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadTempExpenses();
+    }, [])
+  );
 
   const loadTempExpenses = async () => {
     try {
