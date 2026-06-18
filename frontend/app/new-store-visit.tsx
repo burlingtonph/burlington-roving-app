@@ -135,12 +135,17 @@ export default function NewStoreVisitScreen() {
     }
 
     if (!checkInPhoto || !checkOutPhoto) {
-      Alert.alert('Error', 'Please take both Check-IN and Check-OUT photos');
+      Alert.alert('Error', 'Please take both Check-IN and Check-OUT photos before saving');
+      return;
+    }
+
+    if (hasPendingODO) {
+      Alert.alert('Error', 'Please complete pending ODO End before saving');
       return;
     }
 
     const parkingAmount = parseFloat(parkingFee);
-    if (parkingAmount > 25) {
+    if (parkingFee && parkingAmount > 25) {
       Alert.alert('Error', 'Parking fee cannot exceed ₱25.00');
       return;
     }
@@ -196,23 +201,13 @@ export default function NewStoreVisitScreen() {
   };
 
   const addExpenseItem = () => {
-    if (!storeDestination.trim()) {
-      Alert.alert('Error', 'Please enter store destination first');
-      return;
-    }
-    
-    if (!checkInPhoto || !checkOutPhoto) {
-      Alert.alert('Error', 'Please complete Check-IN and Check-OUT first');
-      return;
-    }
-
     if (hasPendingODO) {
       Alert.alert('Error', 'Complete pending ODO End before adding new expense');
       return;
     }
 
-    // For now, show placeholder message
-    // In the full flow, this would navigate to add expense modal
+    // Allow adding expenses without store destination or check-in/out
+    // User will be prompted to complete these before saving
     Alert.alert('Add Expense', 'Please save the store visit first, then add expenses from the Store Visit Detail screen.');
   };
 
