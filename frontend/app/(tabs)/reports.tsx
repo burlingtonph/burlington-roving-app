@@ -58,15 +58,41 @@ export default function ReportsScreen() {
 
     setLoading(true);
     try {
+      // Set start date to beginning of day (00:00:00)
+      const startOfDay = new Date(startDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      
+      // Set end date to end of day (23:59:59.999) to include all records on that day
+      const endOfDay = new Date(endDate);
+      endOfDay.setHours(23, 59, 59, 999);
+
       const response = await fetch(
-        `${BACKEND_URL}/api/store-visits?start_date=${startDate.toISOString()}&end_date=${endDate.toISOString()}`
+        `${BACKEND_URL}/api/store-visits?start_date=${startOfDay.toISOString()}&end_date=${endOfDay.toISOString()}`
       );
-      const visits = await response.json();
+      const allVisits = await response.json();
+      
+      // Filter to only show ENDED (is_active: false) store visits
+      const visits = allVisits.filter((visit: any) => visit.is_active === false);
 
       const statsResponse = await fetch(
-        `${BACKEND_URL}/api/statistics?start_date=${startDate.toISOString()}&end_date=${endDate.toISOString()}`
+        `${BACKEND_URL}/api/statistics?start_date=${startOfDay.toISOString()}&end_date=${endOfDay.toISOString()}`
       );
-      const stats = await statsResponse.json();
+      const statsData = await statsResponse.json();
+      
+      // Recalculate stats for ended visits only
+      let totalExpenses = 0;
+      visits.forEach((visit: any) => {
+        if (visit.meal_allowance) totalExpenses += visit.meal_allowance;
+        if (visit.parking_fee) totalExpenses += visit.parking_fee;
+        visit.expenses?.forEach((expense: any) => {
+          if (expense.fare) totalExpenses += expense.fare;
+        });
+      });
+      
+      const stats = {
+        total_expenses: totalExpenses,
+        total_visits: visits.length
+      };
 
       setReportData({ visits, stats });
     } catch (error) {
@@ -130,27 +156,23 @@ export default function ReportsScreen() {
         let rowsHTML = '';
 
         visits.forEach((visit: any, visitIndex: number) => {
-          // Store IN/OUT cell content - left aligned with photo and label side by side
+          // Store IN/OUT cell content - photos side by side, labels below each photo
           let storeInOutCell = '-';
           if (visit.check_in_photo || visit.check_out_photo) {
             storeInOutCell = `
               <div class="store-inout-container">
                 ${visit.check_in_photo ? `
-                  <div class="inout-row">
+                  <div class="inout-item">
                     <img src="${visit.check_in_photo}" class="cell-photo" />
-                    <div class="inout-info">
-                      <span class="label-in">IN</span>
-                      <span class="time-label">${visit.check_in_time ? format(new Date(visit.check_in_time), 'h:mm:ss a') : ''}</span>
-                    </div>
+                    <div class="inout-label label-in">IN</div>
+                    <div class="time-label">${visit.check_in_time ? format(new Date(visit.check_in_time), 'h:mm:ss a') : ''}</div>
                   </div>
                 ` : ''}
                 ${visit.check_out_photo ? `
-                  <div class="inout-row">
+                  <div class="inout-item">
                     <img src="${visit.check_out_photo}" class="cell-photo" />
-                    <div class="inout-info">
-                      <span class="label-out">OUT</span>
-                      <span class="time-label">${visit.check_out_time ? format(new Date(visit.check_out_time), 'h:mm:ss a') : ''}</span>
-                    </div>
+                    <div class="inout-label label-out">OUT</div>
+                    <div class="time-label">${visit.check_out_time ? format(new Date(visit.check_out_time), 'h:mm:ss a') : ''}</div>
                   </div>
                 ` : ''}
               </div>
@@ -298,9 +320,11 @@ export default function ReportsScreen() {
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: Arial, sans-serif; padding: 30px; color: #333; font-size: 12px; }
           
-          .header { text-align: center; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 3px solid #333; }
-          .logo { max-width: 200px; height: auto; margin-bottom: 15px; }
-          .report-title { font-size: 22px; font-weight: bold; color: #333; margin-bottom: 15px; }
+          .header { margin-bottom: 25px; padding-bottom: 20px; border-bottom: 3px solid #333; }
+          .header-content { display: flex; align-items: flex-start; gap: 20px; }
+          .logo { max-width: 180px; height: auto; }
+          .header-text { text-align: center; flex: 1; }
+          .report-title { font-size: 22px; font-weight: bold; color: #333; margin-bottom: 10px; }
           .report-meta { font-size: 12px; color: #666; line-height: 1.8; }
           
           .day-section { margin-bottom: 30px; }
@@ -310,9 +334,9 @@ export default function ReportsScreen() {
           .expense-table th { background: #F59E0B; color: white; padding: 10px 8px; text-align: left; font-size: 11px; font-weight: 600; }
           .expense-table td { padding: 10px 8px; border: 1px solid #ddd; vertical-align: top; }
           
-          .col-store { width: 12%; }
-          .col-inout { width: 20%; }
-          .col-fromto { width: 18%; }
+          .col-store { width: 16%; }
+          .col-inout { width: 18%; }
+          .col-fromto { width: 16%; }
           .col-vehicle { width: 12%; }
           .col-photo { width: 24%; }
           .col-fare { width: 14%; text-align: right; }
@@ -320,12 +344,12 @@ export default function ReportsScreen() {
           .store-cell { font-weight: 600; }
           .fare-cell { text-align: right; font-weight: 600; }
           
-          .store-inout-container { }
-          .inout-row { display: flex; align-items: flex-start; margin-bottom: 8px; gap: 8px; }
-          .inout-info { display: flex; flex-direction: column; }
-          .label-in { font-size: 11px; color: #10B981; font-weight: bold; }
-          .label-out { font-size: 11px; color: #EF4444; font-weight: bold; }
-          .time-label { font-size: 9px; color: #666; }
+          .store-inout-container { display: flex; gap: 10px; }
+          .inout-item { display: flex; flex-direction: column; align-items: center; }
+          .inout-label { font-size: 11px; font-weight: bold; margin-top: 4px; }
+          .label-in { color: #10B981; }
+          .label-out { color: #EF4444; }
+          .time-label { font-size: 9px; color: #666; text-align: center; }
           
           .cell-photo { width: 55px; height: 45px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px; }
           .cell-photo.single { width: 65px; height: 50px; }
@@ -341,7 +365,7 @@ export default function ReportsScreen() {
           .odo-total { font-size: 11px; color: #10B981; font-weight: bold; margin-top: 5px; }
           
           .allowance-row td { background: #f9f9f9; }
-          .allowance-label { font-weight: 600; }
+          .allowance-label { font-weight: 600; white-space: nowrap; }
           
           .day-total-row td { border-top: 2px solid #333; }
           .day-total-label { text-align: right; font-weight: bold; }
@@ -360,12 +384,16 @@ export default function ReportsScreen() {
       </head>
       <body>
         <div class="header">
-          <img src="${burlingtonLogo}" class="logo" alt="Burlington Logo" />
-          <div class="report-title">Roving Expense Report</div>
-          <div class="report-meta">
-            <div>Prepared by: ${userName}</div>
-            <div>Date Range: ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
-            <div>Generated: ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
+          <div class="header-content">
+            <img src="${burlingtonLogo}" class="logo" alt="Burlington Logo" />
+            <div class="header-text">
+              <div class="report-title">Roving Expense Report</div>
+              <div class="report-meta">
+                <div>Prepared by: ${userName}</div>
+                <div>Date Range: ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
+                <div>Generated: ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
+              </div>
+            </div>
           </div>
         </div>
         
