@@ -567,7 +567,22 @@ export default function EditStoreVisitScreen() {
             {visit.expenses?.map((expense: any) => (
               <View key={expense.id} style={[styles.expenseCard, expense.odo_pending && styles.expenseCardPending]}>
                 <View style={styles.expenseCardHeader}>
-                  <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
+                  {/* Show ODO photos for Personal Vehicle, receipt photo for others */}
+                  {expense.vehicle_type === 'Personal Vehicle' ? (
+                    <View style={styles.odoPhotosContainer}>
+                      {expense.odo_start_photo && (
+                        <Image source={{ uri: expense.odo_start_photo }} style={styles.odoPhoto} />
+                      )}
+                      {expense.odo_end_photo && (
+                        <Image source={{ uri: expense.odo_end_photo }} style={styles.odoPhoto} />
+                      )}
+                      {!expense.odo_start_photo && !expense.odo_end_photo && expense.photo_base64 && (
+                        <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
+                      )}
+                    </View>
+                  ) : (
+                    <Image source={{ uri: expense.photo_base64 }} style={styles.expenseThumbnail} />
+                  )}
                   <View style={styles.expenseHeaderRight}>
                     <Text style={styles.expenseRoute}>
                       {expense.from_location} → {expense.to_location}
@@ -578,9 +593,9 @@ export default function EditStoreVisitScreen() {
                     <View style={styles.expenseVehicleRow}>
                       <MaterialCommunityIcons name="car" size={14} color="#6B7280" />
                       <Text style={styles.expenseVehicle}>{expense.vehicle_type}</Text>
-                      {expense.odo_pending && (
-                        <Text style={styles.expenseOdoPending}>
-                          ODO Start: {expense.odo_start} — awaiting end
+                      {expense.vehicle_type === 'Personal Vehicle' && (
+                        <Text style={styles.expenseOdoReading}>
+                          ODO: {expense.odo_start || '—'} → {expense.odo_end || '—'}
                         </Text>
                       )}
                     </View>
@@ -984,6 +999,16 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#E5E7EB',
   },
+  odoPhotosContainer: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  odoPhoto: {
+    width: 55,
+    height: 70,
+    borderRadius: 8,
+    backgroundColor: '#E5E7EB',
+  },
   expenseHeaderRight: {
     flex: 1,
     marginLeft: 12,
@@ -1008,6 +1033,11 @@ const styles = StyleSheet.create({
   expenseVehicle: {
     fontSize: 12,
     color: '#6B7280',
+  },
+  expenseOdoReading: {
+    fontSize: 12,
+    color: '#374151',
+    fontWeight: '600',
   },
   expenseOdoPending: {
     fontSize: 11,
