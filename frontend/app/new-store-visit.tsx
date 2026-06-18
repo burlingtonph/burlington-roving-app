@@ -17,8 +17,10 @@ import { router } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { format } from 'date-fns';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+const TEMP_EXPENSES_KEY = '@temp_expenses';
 
 interface Expense {
   id: string;
@@ -57,12 +59,29 @@ export default function NewStoreVisitScreen() {
 
   useEffect(() => {
     checkMealAllowanceAvailability();
+    loadTempExpenses();
     
-    // Listen for new expenses added from Add Expense modal
-    const handleReturnFromAddExpense = () => {
-      // Refresh will be handled by navigation
+    // Listen for screen focus to reload expenses
+    const unsubscribe = router.subscribe(() => {
+      loadTempExpenses();
+    });
+    
+    return () => {
+      if (unsubscribe) unsubscribe();
     };
   }, []);
+
+  const loadTempExpenses = async () => {
+    try {
+      const stored = await AsyncStorage.getItem(TEMP_EXPENSES_KEY);
+      if (stored) {
+        const tempExpenses = JSON.parse(stored);
+        setExpenses(tempExpenses);
+      }
+    } catch (error) {
+      console.error('Error loading temp expenses:', error);
+    }
+  };
 
   const checkMealAllowanceAvailability = async () => {
     try {
@@ -189,12 +208,16 @@ export default function NewStoreVisitScreen() {
                 // Add expenses to the visit if any
                 if (expenses.length > 0) {
                   for (const expense of expenses) {
+                    // Remove temp ID and fields before sending to backend
+                    const { id, created_at, ...expenseData } = expense;
                     await fetch(`${BACKEND_URL}/api/store-visits/${visitData.id}/expenses`, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify(expense),
+                      body: JSON.stringify(expenseData),
                     });
                   }
+                  // Clear temp expenses from AsyncStorage
+                  await AsyncStorage.removeItem(TEMP_EXPENSES_KEY);
                 }
                 
                 Alert.alert('Success', 'Store visit created successfully', [

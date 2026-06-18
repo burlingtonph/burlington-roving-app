@@ -17,8 +17,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+const TEMP_EXPENSES_KEY = '@temp_expenses';
 
 const VEHICLE_TYPES = [
   'Tricycle',
@@ -133,11 +135,13 @@ export default function AddExpenseModal() {
           setLoading(true);
           try {
             const payload: any = {
+              id: `temp_${Date.now()}`,
               photo_base64: photo,
               from_location: from,
               to_location: to,
               vehicle_type: vehicleType,
               vehicle_other_specify: isOthers ? vehicleOtherSpecify : undefined,
+              created_at: new Date().toISOString(),
             };
 
             if (isPersonalVehicle) {
@@ -148,16 +152,14 @@ export default function AddExpenseModal() {
               payload.fare = parseFloat(fare);
             }
 
-            const response = await fetch(
-              `${BACKEND_URL}/api/store-visits/${visitId}/expenses`,
-              {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
-              }
-            );
-
-            if (response.ok) {
+            // Check if this is a new visit (not yet saved)
+            if (visitId === 'new-visit-temp') {
+              // Save to AsyncStorage for new visits
+              const existingExpenses = await AsyncStorage.getItem(TEMP_EXPENSES_KEY);
+              const expenses = existingExpenses ? JSON.parse(existingExpenses) : [];
+              expenses.push(payload);
+              await AsyncStorage.setItem(TEMP_EXPENSES_KEY, JSON.stringify(expenses));
+              
               Alert.alert('Success', 'Expense added successfully', [
                 {
                   text: 'OK',
@@ -165,8 +167,27 @@ export default function AddExpenseModal() {
                 },
               ]);
             } else {
-              const error = await response.json();
-              Alert.alert('Error', error.detail || 'Failed to add expense');
+              // Save to backend for existing visits
+              const response = await fetch(
+                `${BACKEND_URL}/api/store-visits/${visitId}/expenses`,
+                {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload),
+                }
+              );
+
+              if (response.ok) {
+                Alert.alert('Success', 'Expense added successfully', [
+                  {
+                    text: 'OK',
+                    onPress: () => router.back(),
+                  },
+                ]);
+              } else {
+                const error = await response.json();
+                Alert.alert('Error', error.detail || 'Failed to add expense');
+              }
             }
           } catch (error) {
             console.error('Error saving expense:', error);
