@@ -164,7 +164,8 @@ export default function EditStoreVisitScreen() {
       pathname: '/add-expense-modal',
       params: {
         visitId: visitId,
-        storeDestination: visit?.store_destination,
+        // Don't pass storeDestination for Edit Store Visit page
+        // Store destination auto-fill only applies to New Store Visit
       },
     });
   };
