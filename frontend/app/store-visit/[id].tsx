@@ -35,6 +35,7 @@ export default function EditStoreVisitScreen() {
   const [checkOutPhoto, setCheckOutPhoto] = useState<string | null>(null);
   const [checkInTime, setCheckInTime] = useState<Date | null>(null);
   const [checkOutTime, setCheckOutTime] = useState<Date | null>(null);
+  const [mealAllowanceDisabled, setMealAllowanceDisabled] = useState(false);
 
   // Camera state
   const [showCamera, setShowCamera] = useState(false);
@@ -107,11 +108,44 @@ export default function EditStoreVisitScreen() {
         setInitialCheckOutPhoto(data.check_out_photo || null);
         setInitialExpenseCount(data.expenses?.length || 0);
       }
+      
+      // Check if meal allowance is already added for this day (excluding this visit)
+      checkMealAllowanceAvailability(data);
     } catch (error) {
       console.error('Error fetching visit:', error);
       Alert.alert('Error', 'Failed to load store visit');
     }
     setLoading(false);
+  };
+
+  const checkMealAllowanceAvailability = async (currentVisit: any) => {
+    try {
+      // If this visit already has a meal allowance, don't disable
+      if (currentVisit.meal_allowance && currentVisit.meal_allowance > 0) {
+        setMealAllowanceDisabled(false);
+        return;
+      }
+
+      const visitDate = new Date(currentVisit.visit_date);
+      const startOfDay = new Date(visitDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(visitDate);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const response = await fetch(
+        `${BACKEND_URL}/api/store-visits?start_date=${startOfDay.toISOString()}&end_date=${endOfDay.toISOString()}`
+      );
+      const visits = await response.json();
+
+      // Check if any OTHER visit on the same day has meal allowance
+      const hasMealAllowance = visits.some(
+        (v: any) => v.id !== currentVisit.id && v.meal_allowance && v.meal_allowance > 0
+      );
+
+      setMealAllowanceDisabled(hasMealAllowance);
+    } catch (error) {
+      console.error('Error checking meal allowance:', error);
+    }
   };
 
   useEffect(() => {
@@ -649,14 +683,20 @@ export default function EditStoreVisitScreen() {
               <Text style={styles.inputLabelText}>Meal Allowance</Text>
               <Text style={styles.optional}>(once per day, optional)</Text>
             </View>
+            {mealAllowanceDisabled && visit.is_active && (
+              <Text style={styles.mealAllowanceDisabledText}>
+                Meal allowance already added for today
+              </Text>
+            )}
             {visit.is_active ? (
               <TextInput
-                style={styles.input}
+                style={[styles.input, mealAllowanceDisabled && styles.inputDisabled]}
                 value={mealAllowance}
                 onChangeText={setMealAllowance}
                 placeholder="Enter meal allowance amount"
                 placeholderTextColor="#9CA3AF"
                 keyboardType="decimal-pad"
+                editable={!mealAllowanceDisabled}
               />
             ) : (
               <View style={styles.readOnlyField}>
@@ -1104,6 +1144,16 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
     fontStyle: 'italic',
+  },
+  mealAllowanceDisabledText: {
+    fontSize: 12,
+    color: '#EF4444',
+    marginBottom: 8,
+    fontStyle: 'italic',
+  },
+  inputDisabled: {
+    backgroundColor: '#F3F4F6',
+    color: '#9CA3AF',
   },
   updateButton: {
     flexDirection: 'row',
