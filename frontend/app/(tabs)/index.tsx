@@ -127,57 +127,66 @@ export default function HomeScreen() {
               <Text style={styles.emptyStateText}>No expenses yet</Text>
             </View>
           ) : (
-            storeVisits.map((visit: any) => (
-              <TouchableOpacity
-                key={visit.id}
-                style={styles.visitCard}
-                onPress={() => router.push(`/store-visit/${visit.id}`)}
-              >
-                <View style={styles.visitHeader}>
-                  <View style={styles.visitHeaderLeft}>
-                    <MaterialCommunityIcons name="calendar" size={20} color="#6B7280" />
-                    <Text style={styles.visitDate}>
-                      {format(new Date(visit.visit_date), 'MMMM dd, yyyy')}
-                    </Text>
+            storeVisits.map((visit: any) => {
+              const isEnded = !visit.is_active;
+              return (
+                <TouchableOpacity
+                  key={visit.id}
+                  style={[styles.visitCard, isEnded && styles.visitCardEnded]}
+                  onPress={() => router.push(`/store-visit/${visit.id}`)}
+                >
+                  <View style={styles.visitHeader}>
+                    <View style={styles.visitHeaderLeft}>
+                      <MaterialCommunityIcons name="calendar" size={20} color={isEnded ? '#10B981' : '#6B7280'} />
+                      <Text style={[styles.visitDate, isEnded && styles.visitDateEnded]}>
+                        {format(new Date(visit.visit_date), 'MMMM dd, yyyy')}
+                      </Text>
+                      {isEnded && (
+                        <View style={styles.endedBadge}>
+                          <MaterialCommunityIcons name="check-circle" size={12} color="#10B981" />
+                          <Text style={styles.endedBadgeText}>Ended</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.visitAmount, isEnded && styles.visitAmountEnded]}>₱{getTotalForVisit(visit)}</Text>
                   </View>
-                  <Text style={styles.visitAmount}>₱{getTotalForVisit(visit)}</Text>
-                </View>
 
-                <View style={styles.visitBody}>
-                  <MaterialCommunityIcons name="store" size={32} color="#F59E0B" />
-                  <View style={styles.visitInfo}>
-                    <Text style={styles.visitStore}>{visit.store_destination}</Text>
-                    <Text style={styles.visitTime}>
-                      {format(new Date(visit.visit_date), 'h:mm a')} · {visit.expenses?.length || 0}{' '}
-                      expense{visit.expenses?.length !== 1 ? 's' : ''}
-                    </Text>
-                    {getVisitBadges(visit).length > 0 && (
-                      <View style={styles.badges}>
-                        {getVisitBadges(visit).map((badge, index) => (
-                          <View
-                            key={index}
-                            style={[
-                              styles.badge,
-                              badge === 'Meal' ? styles.badgeMeal : styles.badgeParking,
-                            ]}
-                          >
-                            <Text
+                  <View style={styles.visitBody}>
+                    <MaterialCommunityIcons name="store" size={32} color={isEnded ? '#10B981' : '#F59E0B'} />
+                    <View style={styles.visitInfo}>
+                      <Text style={styles.visitStore}>{visit.store_destination}</Text>
+                      <Text style={styles.visitTime}>
+                        {format(new Date(visit.visit_date), 'h:mm a')} · {visit.expenses?.length || 0}{' '}
+                        expense{visit.expenses?.length !== 1 ? 's' : ''}
+                      </Text>
+                      {getVisitBadges(visit).length > 0 && (
+                        <View style={styles.badges}>
+                          {getVisitBadges(visit).map((badge, index) => (
+                            <View
+                              key={index}
                               style={[
-                                styles.badgeText,
-                                badge === 'Meal' ? styles.badgeTextMeal : styles.badgeTextParking,
+                                styles.badge,
+                                badge === 'Meal' ? styles.badgeMeal : styles.badgeParking,
                               ]}
                             >
-                              {badge}
-                            </Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
+                              <Text
+                                style={[
+                                  styles.badgeText,
+                                  badge === 'Meal' ? styles.badgeTextMeal : styles.badgeTextParking,
+                                ]}
+                              >
+                                {badge}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                    <MaterialCommunityIcons name="chevron-right" size={24} color={isEnded ? '#10B981' : '#D1D5DB'} />
                   </View>
-                  <MaterialCommunityIcons name="chevron-right" size={24} color="#D1D5DB" />
-                </View>
-              </TouchableOpacity>
-            ))
+                </TouchableOpacity>
+              );
+            })
           )}
         </View>
 
@@ -298,6 +307,11 @@ const styles = StyleSheet.create({
     shadowRadius: 2,
     elevation: 2,
   },
+  visitCardEnded: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
   visitHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -317,10 +331,31 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     fontWeight: '500',
   },
+  visitDateEnded: {
+    color: '#10B981',
+  },
+  endedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginLeft: 8,
+    gap: 4,
+  },
+  endedBadgeText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#065F46',
+  },
   visitAmount: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#111827',
+  },
+  visitAmountEnded: {
+    color: '#10B981',
   },
   visitBody: {
     flexDirection: 'row',

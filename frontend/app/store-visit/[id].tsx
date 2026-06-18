@@ -374,10 +374,16 @@ export default function EditStoreVisitScreen() {
           <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
             <MaterialCommunityIcons name="arrow-left" size={24} color="#111827" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Edit Store Visit</Text>
-          <TouchableOpacity onPress={deleteVisitConfirm} style={styles.headerDeleteButton}>
-            <MaterialCommunityIcons name="delete-outline" size={24} color="#EF4444" />
-          </TouchableOpacity>
+          <Text style={styles.headerTitle}>
+            {visit.is_active ? 'Edit Store Visit' : 'View Store Visit'}
+          </Text>
+          {visit.is_active ? (
+            <TouchableOpacity onPress={deleteVisitConfirm} style={styles.headerDeleteButton}>
+              <MaterialCommunityIcons name="delete-outline" size={24} color="#EF4444" />
+            </TouchableOpacity>
+          ) : (
+            <View style={{ width: 32 }} />
+          )}
         </View>
 
         <ScrollView style={styles.content}>
@@ -427,7 +433,8 @@ export default function EditStoreVisitScreen() {
                   !checkInPhoto && styles.checkInOutButtonEmpty,
                   checkInPhoto && styles.checkInOutButtonActive,
                 ]}
-                onPress={() => openCamera('check-in')}
+                onPress={() => visit.is_active && openCamera('check-in')}
+                disabled={!visit.is_active}
               >
                 {checkInPhoto ? (
                   <View style={styles.photoPreview}>
@@ -455,7 +462,8 @@ export default function EditStoreVisitScreen() {
                   !checkOutPhoto && styles.checkInOutButtonEmpty,
                   checkOutPhoto && styles.checkInOutButtonActive,
                 ]}
-                onPress={() => openCamera('check-out')}
+                onPress={() => visit.is_active && openCamera('check-out')}
+                disabled={!visit.is_active}
               >
                 {checkOutPhoto ? (
                   <View style={styles.photoPreview}>
@@ -507,23 +515,27 @@ export default function EditStoreVisitScreen() {
                       <Text style={styles.expensePending}>
                         ODO Start: {expense.odo_start} km — awaiting end
                       </Text>
-                      <TouchableOpacity
-                        style={styles.odoEndButton}
-                        onPress={() => enterODOEnd(expense.id)}
-                      >
-                        <Text style={styles.odoEndButtonText}>Enter ODO End</Text>
-                      </TouchableOpacity>
+                      {visit.is_active && (
+                        <TouchableOpacity
+                          style={styles.odoEndButton}
+                          onPress={() => enterODOEnd(expense.id)}
+                        >
+                          <Text style={styles.odoEndButtonText}>Enter ODO End</Text>
+                        </TouchableOpacity>
+                      )}
                     </>
                   ) : (
                     <Text style={styles.expenseFare}>₱{expense.fare?.toFixed(2) || '0.00'}</Text>
                   )}
                 </View>
-                <TouchableOpacity
-                  style={styles.deleteButton}
-                  onPress={() => deleteExpense(expense.id)}
-                >
-                  <MaterialCommunityIcons name="delete" size={20} color="#EF4444" />
-                </TouchableOpacity>
+                {visit.is_active && (
+                  <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => deleteExpense(expense.id)}
+                  >
+                    <MaterialCommunityIcons name="delete" size={20} color="#EF4444" />
+                  </TouchableOpacity>
+                )}
               </View>
             ))}
 
@@ -554,15 +566,22 @@ export default function EditStoreVisitScreen() {
               <Text style={styles.inputLabelText}>Meal Allowance</Text>
               <Text style={styles.optional}>(once per day, optional)</Text>
             </View>
-            <TextInput
-              style={styles.input}
-              value={mealAllowance}
-              onChangeText={setMealAllowance}
-              placeholder="Enter meal allowance amount"
-              placeholderTextColor="#9CA3AF"
-              keyboardType="decimal-pad"
-              editable={visit.is_active}
-            />
+            {visit.is_active ? (
+              <TextInput
+                style={styles.input}
+                value={mealAllowance}
+                onChangeText={setMealAllowance}
+                placeholder="Enter meal allowance amount"
+                placeholderTextColor="#9CA3AF"
+                keyboardType="decimal-pad"
+              />
+            ) : (
+              <View style={styles.readOnlyField}>
+                <Text style={styles.readOnlyText}>
+                  {mealAllowance ? `₱${parseFloat(mealAllowance).toFixed(2)}` : 'No meal allowance'}
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Parking Fee - Only show if there's a Personal Vehicle expense */}
@@ -573,19 +592,26 @@ export default function EditStoreVisitScreen() {
                 <Text style={styles.inputLabelText}>Parking Fee</Text>
                 <Text style={styles.optional}>(optional, max ₱25.00)</Text>
               </View>
-              <TextInput
-                style={styles.input}
-                value={parkingFee}
-                onChangeText={setParkingFee}
-                placeholder="Enter parking fee (0 - 25.00)"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="decimal-pad"
-                editable={visit.is_active}
-              />
+              {visit.is_active ? (
+                <TextInput
+                  style={styles.input}
+                  value={parkingFee}
+                  onChangeText={setParkingFee}
+                  placeholder="Enter parking fee (0 - 25.00)"
+                  placeholderTextColor="#9CA3AF"
+                  keyboardType="decimal-pad"
+                />
+              ) : (
+                <View style={styles.readOnlyField}>
+                  <Text style={styles.readOnlyText}>
+                    {parkingFee ? `₱${parseFloat(parkingFee).toFixed(2)}` : 'No parking fee'}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
 
-          {/* Update and End Buttons */}
+          {/* Update and End Buttons for Active Visits */}
           {visit.is_active && (
             <>
               <TouchableOpacity
@@ -608,6 +634,14 @@ export default function EditStoreVisitScreen() {
                 <Text style={styles.endVisitButtonText}>End Store Visit</Text>
               </TouchableOpacity>
             </>
+          )}
+
+          {/* Store Visit Ended Indicator for Ended Visits */}
+          {!visit.is_active && (
+            <View style={styles.storeVisitEndedContainer}>
+              <MaterialCommunityIcons name="check" size={20} color="#10B981" />
+              <Text style={styles.storeVisitEndedText}>Store Visit Ended</Text>
+            </View>
           )}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -970,6 +1004,23 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.5,
+  },
+  storeVisitEndedContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#D1FAE5',
+    marginHorizontal: 12,
+    marginTop: 16,
+    marginBottom: 24,
+    padding: 16,
+    borderRadius: 10,
+    gap: 8,
+  },
+  storeVisitEndedText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#065F46',
   },
   cameraContainer: {
     flex: 1,
