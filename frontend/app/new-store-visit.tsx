@@ -821,8 +821,3 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
 });
-op: 8,
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
-});
