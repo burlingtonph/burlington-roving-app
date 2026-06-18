@@ -217,7 +217,7 @@ export default function ReportsScreen() {
                   </div>
                 `;
               } else if (expense.photo_base64) {
-                photoCell = `<img src="${expense.photo_base64}" class="cell-photo single" />`;
+                photoCell = `<img src="${expense.photo_base64}" class="cell-photo" />`;
               }
 
               rowsHTML += `
@@ -320,10 +320,9 @@ export default function ReportsScreen() {
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: Arial, sans-serif; padding: 30px; color: #333; font-size: 12px; }
           
-          .header { margin-bottom: 25px; padding-bottom: 20px; border-bottom: 3px solid #333; }
-          .header-content { display: flex; align-items: flex-start; gap: 20px; }
-          .logo { max-width: 180px; height: auto; }
-          .header-text { text-align: center; flex: 1; }
+          .header { margin-bottom: 25px; padding-bottom: 20px; border-bottom: 3px solid #333; position: relative; }
+          .logo { max-width: 180px; height: auto; position: absolute; left: 0; top: 0; }
+          .header-text { text-align: center; padding-top: 10px; }
           .report-title { font-size: 22px; font-weight: bold; color: #333; margin-bottom: 10px; }
           .report-meta { font-size: 12px; color: #666; line-height: 1.8; }
           
@@ -352,7 +351,6 @@ export default function ReportsScreen() {
           .time-label { font-size: 9px; color: #666; text-align: center; }
           
           .cell-photo { width: 55px; height: 45px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px; }
-          .cell-photo.single { width: 65px; height: 50px; }
           
           .from-to-cell { }
           .expense-time { font-size: 10px; color: #666; margin-top: 3px; }
@@ -384,15 +382,13 @@ export default function ReportsScreen() {
       </head>
       <body>
         <div class="header">
-          <div class="header-content">
-            <img src="${burlingtonLogo}" class="logo" alt="Burlington Logo" />
-            <div class="header-text">
-              <div class="report-title">Roving Expense Report</div>
-              <div class="report-meta">
-                <div>Prepared by: ${userName}</div>
-                <div>Date Range: ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
-                <div>Generated: ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
-              </div>
+          <img src="${burlingtonLogo}" class="logo" alt="Burlington Logo" />
+          <div class="header-text">
+            <div class="report-title">Roving Expense Report</div>
+            <div class="report-meta">
+              <div>Prepared by: ${userName}</div>
+              <div>Date Range: ${format(startDate, 'MMMM d, yyyy')} - ${format(endDate, 'MMMM d, yyyy')}</div>
+              <div>Generated: ${format(new Date(), 'MMMM d, yyyy h:mm a')}</div>
             </div>
           </div>
         </div>
