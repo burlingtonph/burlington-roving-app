@@ -771,8 +771,9 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 140,
+    height: 140,
     overflow: 'hidden',
+    position: 'relative',
   },
   checkInOutButtonEmpty: {
     padding: 24,
@@ -789,9 +790,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   photoPreview: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 8,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 10,
     overflow: 'hidden',
   },
   photoPreviewImage: {
