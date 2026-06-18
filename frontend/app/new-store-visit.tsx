@@ -57,6 +57,11 @@ export default function NewStoreVisitScreen() {
 
   useEffect(() => {
     checkMealAllowanceAvailability();
+    
+    // Listen for new expenses added from Add Expense modal
+    const handleReturnFromAddExpense = () => {
+      // Refresh will be handled by navigation
+    };
   }, []);
 
   const checkMealAllowanceAvailability = async () => {
@@ -134,10 +139,11 @@ export default function NewStoreVisitScreen() {
       return;
     }
 
-    if (!checkInPhoto || !checkOutPhoto) {
-      Alert.alert('Error', 'Please take both Check-IN and Check-OUT photos before saving');
-      return;
-    }
+    // Store IN/OUT are NOT required anymore
+    // if (!checkInPhoto || !checkOutPhoto) {
+    //   Alert.alert('Error', 'Please take both Check-IN and Check-OUT photos before saving');
+    //   return;
+    // }
 
     if (hasPendingODO) {
       Alert.alert('Error', 'Please complete pending ODO End before saving');
@@ -223,12 +229,13 @@ export default function NewStoreVisitScreen() {
       return;
     }
 
-    // Navigate to add expense with temporary ID
+    // Navigate to add expense - don't pass storeDestination to "To" field
     router.push({
       pathname: '/add-expense-modal',
       params: {
-        visitId: 'temp', // Temporary ID for new visit
-        storeDestination: storeDestination,
+        visitId: 'new-visit-temp',
+        fromLocation: '',
+        toLocation: '', // Keep empty, don't copy store destination
         isNewVisit: 'true',
       },
     });
