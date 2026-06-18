@@ -50,6 +50,7 @@ export default function NewStoreVisitScreen() {
   const [cameraType, setCameraType] = useState<'check-in' | 'check-out'>('check-in');
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraRef, setCameraRef] = useState<any>(null);
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
   const [mealAllowanceDisabled, setMealAllowanceDisabled] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -262,21 +263,36 @@ export default function NewStoreVisitScreen() {
     });
   };
 
-  const deleteExpense = (expenseId: string) => {
-    Alert.alert(
-      'Delete Expense',
-      'Are you sure you want to delete this expense?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            setExpenses(expenses.filter(exp => exp.id !== expenseId));
+  const deleteExpense = async (expenseId: string) => {
+    const performDelete = async () => {
+      const updatedExpenses = expenses.filter(exp => exp.id !== expenseId);
+      setExpenses(updatedExpenses);
+      // Also update AsyncStorage
+      await AsyncStorage.setItem(TEMP_EXPENSES_KEY, JSON.stringify(updatedExpenses));
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm('Are you sure you want to delete this expense?')) {
+        await performDelete();
+      }
+    } else {
+      Alert.alert(
+        'Delete Expense',
+        'Are you sure you want to delete this expense?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Delete',
+            style: 'destructive',
+            onPress: performDelete,
           },
-        },
-      ]
-    );
+        ]
+      );
+    }
+  };
+
+  const toggleCameraFacing = () => {
+    setCameraFacing(current => (current === 'back' ? 'front' : 'back'));
   };
 
   if (showCamera) {
@@ -285,7 +301,7 @@ export default function NewStoreVisitScreen() {
         <CameraView
           style={styles.camera}
           ref={(ref) => setCameraRef(ref)}
-          facing="back"
+          facing={cameraFacing}
         >
           <SafeAreaView style={styles.cameraOverlay}>
             <View style={styles.cameraHeader}>
@@ -298,7 +314,12 @@ export default function NewStoreVisitScreen() {
               <Text style={styles.cameraTitle}>
                 Take {cameraType === 'check-in' ? 'Check-IN' : 'Check-OUT'} Photo
               </Text>
-              <View style={{ width: 40 }} />
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={toggleCameraFacing}
+              >
+                <MaterialCommunityIcons name="camera-flip" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.cameraControls}>
@@ -735,6 +756,9 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   cameraCloseButton: {
+    padding: 4,
+  },
+  cameraFlipButton: {
     padding: 4,
   },
   cameraTitle: {

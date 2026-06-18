@@ -53,11 +53,16 @@ export default function AddExpenseModal() {
   const [cameraType, setCameraType] = useState<'receipt' | 'odo'>('receipt');
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraRef, setCameraRef] = useState<any>(null);
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
   const [showVehiclePicker, setShowVehiclePicker] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const isPersonalVehicle = vehicleType === 'Personal Vehicle';
   const isOthers = vehicleType === 'Others';
+
+  const toggleCameraFacing = () => {
+    setCameraFacing(current => (current === 'back' ? 'front' : 'back'));
+  };
 
   const openCamera = async (type: 'receipt' | 'odo') => {
     if (!permission?.granted) {
@@ -202,7 +207,7 @@ export default function AddExpenseModal() {
   if (showCamera) {
     return (
       <View style={styles.cameraContainer}>
-        <CameraView style={styles.camera} ref={(ref) => setCameraRef(ref)} facing="back">
+        <CameraView style={styles.camera} ref={(ref) => setCameraRef(ref)} facing={cameraFacing}>
           <SafeAreaView style={styles.cameraOverlay}>
             <View style={styles.cameraHeader}>
               <TouchableOpacity
@@ -214,7 +219,12 @@ export default function AddExpenseModal() {
               <Text style={styles.cameraTitle}>
                 Take {cameraType === 'receipt' ? 'Receipt' : 'ODO'} Photo
               </Text>
-              <View style={{ width: 32 }} />
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={toggleCameraFacing}
+              >
+                <MaterialCommunityIcons name="camera-flip" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.cameraControls}>
@@ -589,6 +599,9 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   cameraCloseButton: {
+    padding: 4,
+  },
+  cameraFlipButton: {
     padding: 4,
   },
   cameraTitle: {

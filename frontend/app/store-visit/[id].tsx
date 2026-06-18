@@ -41,6 +41,11 @@ export default function EditStoreVisitScreen() {
   const [cameraType, setCameraType] = useState<'check-in' | 'check-out'>('check-in');
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraRef, setCameraRef] = useState<any>(null);
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
+
+  const toggleCameraFacing = () => {
+    setCameraFacing(current => (current === 'back' ? 'front' : 'back'));
+  };
 
   const fetchVisit = async () => {
     try {
@@ -326,7 +331,7 @@ export default function EditStoreVisitScreen() {
         <CameraView
           style={styles.camera}
           ref={(ref) => setCameraRef(ref)}
-          facing="back"
+          facing={cameraFacing}
         >
           <SafeAreaView style={styles.cameraOverlay}>
             <View style={styles.cameraHeader}>
@@ -339,7 +344,12 @@ export default function EditStoreVisitScreen() {
               <Text style={styles.cameraTitle}>
                 Take {cameraType === 'check-in' ? 'Check-IN' : 'Check-OUT'} Photo
               </Text>
-              <View style={{ width: 40 }} />
+              <TouchableOpacity
+                style={styles.cameraFlipButton}
+                onPress={toggleCameraFacing}
+              >
+                <MaterialCommunityIcons name="camera-flip" size={28} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.cameraControls}>
@@ -969,6 +979,9 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   cameraCloseButton: {
+    padding: 4,
+  },
+  cameraFlipButton: {
     padding: 4,
   },
   cameraTitle: {
