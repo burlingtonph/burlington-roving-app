@@ -17,7 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
-import { useWelcome } from './_layout';
+import { useWelcome } from '@/src/contexts/WelcomeContext';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
