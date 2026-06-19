@@ -21,7 +21,7 @@ const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const ADMIN_PASSWORD = 'burlington_1967';
 
 export default function SettingsScreen() {
-  const [fullName, setFullName] = useState('Administrator');
+  const [fullName, setFullName] = useState('');
   const [fuelRatePerLiter, setFuelRatePerLiter] = useState('80');
   const [kmPerLiter, setKmPerLiter] = useState('25');
   const [perKmRate, setPerKmRate] = useState('3.20');

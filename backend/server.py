@@ -59,7 +59,7 @@ class StoreVisit(BaseModel):
 
 class Settings(BaseModel):
     id: str = "settings"
-    full_name: str = "Administrator"
+    full_name: str = ""
     fuel_rate_per_liter: float = 80.0
     km_per_liter: float = 25.0
     per_km_rate: float = 3.20
