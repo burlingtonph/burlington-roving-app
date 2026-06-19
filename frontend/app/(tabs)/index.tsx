@@ -128,13 +128,13 @@ const welcomeStyles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#F59E0B',
+    color: '#FFFFFF',
     textAlign: 'center',
   },
   titleLine2: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#F59E0B',
+    color: '#FFFFFF',
     textAlign: 'center',
     marginBottom: 12,
   },
