@@ -101,3 +101,71 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+
+user_problem_statement: "Build a Roving Expense App with Backup/Restore functionality. Users should be able to download a JSON backup of their data and restore from a backup file."
+
+backend:
+  - task: "Restore Backup API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "user"
+          comment: "User reported that restore backup was not working - data not populating after selecting backup file"
+        - working: "NA"
+          agent: "main"
+          comment: "Fixed backend /api/restore endpoint: 1) Added _id field removal to prevent MongoDB conflicts 2) Added datetime string parsing for visit_date, check_in_time, check_out_time, created_at, updated_at fields 3) Added proper error handling and logging. Manual curl test showed 200 OK with correct message."
+        - working: true
+          agent: "testing"
+          comment: "✅ ALL TESTS PASSED. Comprehensive testing completed: 1) GET /api/backup successfully retrieves backup data with store_visits and settings 2) POST /api/restore successfully restores backup data and returns correct message with count 3) Data integrity verified - all store visits (ID, store_destination, visit_date, expenses) restored correctly 4) Settings (full_name, fuel_rate, km_per_liter, per_km_rate) restored correctly 5) Empty backup restore handled correctly. The endpoint correctly removes _id fields, parses datetime strings to datetime objects, and restores all data successfully."
+
+  - task: "Backup API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "main"
+          comment: "Backup endpoint returns proper JSON with store_visits and settings"
+
+frontend:
+  - task: "Restore from Backup UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/app/(tabs)/settings.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: false
+          agent: "user"
+          comment: "User reported restore not working"
+        - working: "NA"
+          agent: "main"
+          comment: "Updated restoreFromBackup function to: 1) Add better console logging 2) Navigate to home tab after successful restore using router.replace() to force data refresh 3) Added format import from date-fns"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 2
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Restore Backup API"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+    - agent: "main"
+      message: "Fixed the restore backup functionality. The main issues were: 1) MongoDB _id conflicts when inserting restored data, 2) Datetime strings not being parsed back to datetime objects. Please test the /api/restore endpoint by first calling /api/backup to get a backup, then calling POST /api/restore with that backup data, then verify data was restored correctly by calling /api/store-visits."
+    - agent: "testing"
+      message: "✅ RESTORE BACKUP API FULLY TESTED AND WORKING. Comprehensive test suite executed successfully covering: (1) Full backup/restore flow with data integrity verification (2) Empty backup restore handling. All API endpoints working correctly: GET /api/backup, POST /api/restore, GET /api/store-visits, GET /api/settings. The backend correctly removes _id fields, parses datetime strings, and restores all data. Backend task is complete and working. Frontend restore UI (settings.tsx) still needs testing but that's outside backend scope."

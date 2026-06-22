@@ -365,22 +365,85 @@ async def get_backup():
         "backup_date": datetime.utcnow().isoformat()
     }
 
+# Helper function to parse datetime strings in backup data
+def parse_datetime_fields(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Recursively parse datetime string fields back to datetime objects"""
+    datetime_fields = ['visit_date', 'check_in_time', 'check_out_time', 'created_at', 'updated_at']
+    
+    for key, value in data.items():
+        if key in datetime_fields and isinstance(value, str):
+            try:
+                # Handle ISO format datetime strings
+                data[key] = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            except (ValueError, AttributeError):
+                pass
+        elif key == 'expenses' and isinstance(value, list):
+            # Parse datetime fields in nested expenses
+            for expense in value:
+                if isinstance(expense, dict):
+                    if 'created_at' in expense and isinstance(expense['created_at'], str):
+                        try:
+                            expense['created_at'] = datetime.fromisoformat(expense['created_at'].replace('Z', '+00:00'))
+                        except (ValueError, AttributeError):
+                            pass
+    
+    return data
+
 # Restore endpoint
 @api_router.post("/restore")
 async def restore_backup(backup: Dict[str, Any]):
-    # Clear existing data
-    await db.store_visits.delete_many({})
-    await db.settings.delete_many({})
+    try:
+        # Clear existing data
+        await db.store_visits.delete_many({})
+        await db.settings.delete_many({})
+        
+        restored_visits = 0
+        
+        # Restore store visits
+        if "store_visits" in backup and backup["store_visits"]:
+            visits_to_insert = []
+            for visit in backup["store_visits"]:
+                # Remove MongoDB _id field if present to avoid conflicts
+                if '_id' in visit:
+                    del visit['_id']
+                
+                # Parse datetime strings back to datetime objects
+                visit = parse_datetime_fields(visit)
+                
+                # Also remove _id from nested expenses
+                if 'expenses' in visit and isinstance(visit['expenses'], list):
+                    for expense in visit['expenses']:
+                        if isinstance(expense, dict) and '_id' in expense:
+                            del expense['_id']
+                
+                visits_to_insert.append(visit)
+            
+            if visits_to_insert:
+                await db.store_visits.insert_many(visits_to_insert)
+                restored_visits = len(visits_to_insert)
+        
+        # Restore settings
+        if "settings" in backup:
+            settings_data = backup["settings"]
+            # Remove MongoDB _id field if present
+            if '_id' in settings_data:
+                del settings_data['_id']
+            
+            # Parse datetime in settings
+            if 'updated_at' in settings_data and isinstance(settings_data['updated_at'], str):
+                try:
+                    settings_data['updated_at'] = datetime.fromisoformat(settings_data['updated_at'].replace('Z', '+00:00'))
+                except (ValueError, AttributeError):
+                    pass
+            
+            await db.settings.insert_one(settings_data)
+        
+        logger.info(f"Backup restored successfully: {restored_visits} store visits")
+        return {"message": f"Backup restored successfully. {restored_visits} store visits restored."}
     
-    # Restore store visits
-    if "store_visits" in backup and backup["store_visits"]:
-        await db.store_visits.insert_many(backup["store_visits"])
-    
-    # Restore settings
-    if "settings" in backup:
-        await db.settings.insert_one(backup["settings"])
-    
-    return {"message": "Backup restored successfully"}
+    except Exception as e:
+        logger.error(f"Error restoring backup: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to restore backup: {str(e)}")
 
 # Clear data endpoint
 @api_router.post("/clear-data")

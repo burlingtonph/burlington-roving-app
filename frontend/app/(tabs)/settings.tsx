@@ -16,6 +16,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system/next';
 import * as Sharing from 'expo-sharing';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { router } from 'expo-router';
+import { format } from 'date-fns';
 
 const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const ADMIN_PASSWORD = 'burlington_1967';
@@ -125,14 +127,22 @@ export default function SettingsScreen() {
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: 'application/json',
+        copyToCacheDirectory: true,
       });
 
       if (result.canceled) return;
 
       const fileUri = result.assets[0].uri;
+      console.log('Selected file URI:', fileUri);
+      
+      // Read file content
       const file = new File(fileUri);
       const fileContent = await file.text();
+      console.log('File content length:', fileContent.length);
+      
       const backupData = JSON.parse(fileContent);
+      console.log('Parsed backup data:', Object.keys(backupData));
+      console.log('Store visits count:', backupData.store_visits?.length || 0);
 
       const response = await fetch(`${BACKEND_URL}/api/restore`, {
         method: 'POST',
@@ -140,13 +150,33 @@ export default function SettingsScreen() {
         body: JSON.stringify(backupData),
       });
 
+      const responseData = await response.json();
+      console.log('Restore response:', responseData);
+
       if (response.ok) {
-        Alert.alert('Success', 'Backup restored successfully');
-        fetchSettings();
+        // Refresh settings first
+        await fetchSettings();
+        
+        // Show success and navigate to home to refresh all data
+        Alert.alert(
+          'Success', 
+          responseData.message || 'Backup restored successfully',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                // Navigate to home tab to show restored data
+                router.replace('/(tabs)/');
+              }
+            }
+          ]
+        );
+      } else {
+        Alert.alert('Error', responseData.detail || 'Failed to restore backup');
       }
     } catch (error) {
       console.error('Error restoring backup:', error);
-      Alert.alert('Error', 'Failed to restore backup. Please ensure the file is a valid backup.');
+      Alert.alert('Error', `Failed to restore backup: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
