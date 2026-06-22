@@ -19,8 +19,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { format } from 'date-fns';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback } from 'react';
+import { createStoreVisit, addExpense, getStoreVisits } from '@/src/services/database';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const TEMP_EXPENSES_KEY = '@temp_expenses';
 
 interface Expense {
@@ -89,10 +89,10 @@ export default function NewStoreVisitScreen() {
       const endOfDay = new Date(visitDate);
       endOfDay.setHours(23, 59, 59, 999);
 
-      const response = await fetch(
-        `${BACKEND_URL}/api/store-visits?start_date=${startOfDay.toISOString()}&end_date=${endOfDay.toISOString()}`
-      );
-      const visits = await response.json();
+      const visits = await getStoreVisits({
+        startDate: startOfDay.toISOString(),
+        endDate: endOfDay.toISOString(),
+      });
 
       const hasMealAllowance = visits.some(
         (visit: any) => visit.meal_allowance && visit.meal_allowance > 0
@@ -163,42 +163,27 @@ export default function NewStoreVisitScreen() {
         check_out_photo: checkOutPhoto,
         meal_allowance: mealAllowance ? parseFloat(mealAllowance) : null,
         parking_fee: parkingFee ? parseFloat(parkingFee) : null,
+        is_active: true,
       };
 
-      const response = await fetch(`${BACKEND_URL}/api/store-visits`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (response.ok) {
-        const visitData = await response.json();
-        
-        // Add expenses to the visit if any
-        if (expenses.length > 0) {
-          for (const expense of expenses) {
-            // Remove temp ID and fields before sending to backend
-            const { id, created_at, ...expenseData } = expense;
-            await fetch(`${BACKEND_URL}/api/store-visits/${visitData.id}/expenses`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(expenseData),
-            });
-          }
-          // Clear temp expenses from AsyncStorage
-          await AsyncStorage.removeItem(TEMP_EXPENSES_KEY);
+      const visitData = await createStoreVisit(payload);
+      
+      // Add expenses to the visit if any
+      if (expenses.length > 0) {
+        for (const expense of expenses) {
+          // Remove temp ID and fields before saving
+          const { id, created_at, ...expenseData } = expense;
+          await addExpense(visitData.id, expenseData);
         }
-        
-        // Navigate immediately to home
-        router.replace('/(tabs)');
-      } else {
-        const error = await response.json();
-        Alert.alert('Error', error.detail || 'Failed to create store visit');
-        setLoading(false);
+        // Clear temp expenses from AsyncStorage
+        await AsyncStorage.removeItem(TEMP_EXPENSES_KEY);
       }
-    } catch (error) {
+      
+      // Navigate immediately to home
+      router.replace('/(tabs)');
+    } catch (error: any) {
       console.error('Error saving store visit:', error);
-      Alert.alert('Error', 'Failed to save store visit');
+      Alert.alert('Error', error.message || 'Failed to save store visit');
       setLoading(false);
     }
   };

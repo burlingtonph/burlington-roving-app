@@ -16,8 +16,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { getStoreVisit, getSettings, updateExpense } from '@/src/services/database';
 
 export default function ODOEndScreen() {
   const params = useLocalSearchParams();
@@ -41,14 +40,17 @@ export default function ODOEndScreen() {
   const fetchData = async () => {
     try {
       // Fetch visit to get the expense
-      const visitResponse = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`);
-      const visitData = await visitResponse.json();
+      const visitData = await getStoreVisit(visitId);
+      if (!visitData) {
+        Alert.alert('Error', 'Store visit not found');
+        router.back();
+        return;
+      }
       const expenseData = visitData.expenses.find((exp: any) => exp.id === expenseId);
       setExpense(expenseData);
 
       // Fetch settings for per_km_rate
-      const settingsResponse = await fetch(`${BACKEND_URL}/api/settings`);
-      const settingsData = await settingsResponse.json();
+      const settingsData = await getSettings();
       setSettings(settingsData);
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -107,29 +109,16 @@ export default function ODOEndScreen() {
     setSaving(true);
     try {
       const fare = calculateFare();
-      const response = await fetch(
-        `${BACKEND_URL}/api/store-visits/${visitId}/expenses/${expenseId}`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            odo_end: parseFloat(odoEnd),
-            odo_end_photo: odoEndPhoto,
-            fare: fare,
-            odo_pending: false,
-          }),
-        }
-      );
-
-      if (response.ok) {
-        router.back();
-      } else {
-        const error = await response.json();
-        Alert.alert('Error', error.detail || 'Failed to update expense');
-      }
-    } catch (error) {
+      await updateExpense(visitId, expenseId, {
+        odo_end: parseFloat(odoEnd),
+        odo_end_photo: odoEndPhoto,
+        fare: fare,
+        odo_pending: false,
+      });
+      router.back();
+    } catch (error: any) {
       console.error('Error saving ODO End:', error);
-      Alert.alert('Error', 'Failed to save ODO End');
+      Alert.alert('Error', error.message || 'Failed to save ODO End');
     }
     setSaving(false);
   };

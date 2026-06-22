@@ -18,8 +18,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { addExpense } from '@/src/services/database';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const TEMP_EXPENSES_KEY = '@temp_expenses';
 
 const VEHICLE_TYPES = [
@@ -172,31 +172,18 @@ export default function AddExpenseModal() {
                 },
               ]);
             } else {
-              // Save to backend for existing visits
-              const response = await fetch(
-                `${BACKEND_URL}/api/store-visits/${visitId}/expenses`,
+              // Save to SQLite for existing visits
+              await addExpense(visitId as string, payload);
+              Alert.alert('Success', 'Expense added successfully', [
                 {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload),
-                }
-              );
-
-              if (response.ok) {
-                Alert.alert('Success', 'Expense added successfully', [
-                  {
-                    text: 'OK',
-                    onPress: () => router.back(),
-                  },
-                ]);
-              } else {
-                const error = await response.json();
-                Alert.alert('Error', error.detail || 'Failed to add expense');
-              }
+                  text: 'OK',
+                  onPress: () => router.back(),
+                },
+              ]);
             }
-          } catch (error) {
+          } catch (error: any) {
             console.error('Error saving expense:', error);
-            Alert.alert('Error', 'Failed to save expense');
+            Alert.alert('Error', error.message || 'Failed to save expense');
           }
           setLoading(false);
         },

@@ -1,6 +1,5 @@
 import React, { useState, useEffect, createContext, useContext, ReactNode } from 'react';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { getSettings } from '@/src/services/database';
 
 // Create context for welcome state
 interface WelcomeContextType {
@@ -34,8 +33,7 @@ export function WelcomeProvider({ children }: WelcomeProviderProps) {
 
   const refreshSettings = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/settings`);
-      const data = await response.json();
+      const data = await getSettings();
       const name = data.full_name || '';
       setFullName(name);
       setIsWelcomeMode(!name || name.trim() === '');

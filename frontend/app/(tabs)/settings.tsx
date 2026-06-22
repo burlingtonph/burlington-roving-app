@@ -18,8 +18,14 @@ import * as Sharing from 'expo-sharing';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { format } from 'date-fns';
+import { 
+  getSettings, 
+  updateSettings, 
+  createBackup, 
+  restoreBackup as restoreBackupDb, 
+  clearAllData 
+} from '@/src/services/database';
 
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 const ADMIN_PASSWORD = 'burlington_1967';
 
 export default function SettingsScreen() {
@@ -41,8 +47,7 @@ export default function SettingsScreen() {
 
   const fetchSettings = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/settings`);
-      const data = await response.json();
+      const data = await getSettings();
       setFullName(data.full_name);
       setFuelRatePerLiter(data.fuel_rate_per_liter.toString());
       setKmPerLiter(data.km_per_liter.toString());
@@ -54,15 +59,8 @@ export default function SettingsScreen() {
 
   const saveSettings = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/settings`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full_name: fullName }),
-      });
-
-      if (response.ok) {
-        Alert.alert('Success', 'Settings saved successfully');
-      }
+      await updateSettings({ full_name: fullName });
+      Alert.alert('Success', 'Settings saved successfully');
     } catch (error) {
       console.error('Error saving settings:', error);
       Alert.alert('Error', 'Failed to save settings');
@@ -81,21 +79,13 @@ export default function SettingsScreen() {
 
   const saveFuelRateSettings = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/settings`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fuel_rate_per_liter: parseFloat(fuelRatePerLiter),
-          km_per_liter: parseFloat(kmPerLiter),
-        }),
+      const data = await updateSettings({
+        fuel_rate_per_liter: parseFloat(fuelRatePerLiter),
+        km_per_liter: parseFloat(kmPerLiter),
       });
-
-      if (response.ok) {
-        const data = await response.json();
-        setPerKmRate(data.per_km_rate.toFixed(2));
-        Alert.alert('Success', 'Fuel rate settings updated successfully');
-        setShowFuelRateEdit(false);
-      }
+      setPerKmRate(data.per_km_rate.toFixed(2));
+      Alert.alert('Success', 'Fuel rate settings updated successfully');
+      setShowFuelRateEdit(false);
     } catch (error) {
       console.error('Error saving fuel rate settings:', error);
       Alert.alert('Error', 'Failed to update fuel rate settings');
@@ -104,8 +94,7 @@ export default function SettingsScreen() {
 
   const downloadBackup = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/backup`);
-      const backupData = await response.json();
+      const backupData = await createBackup();
 
       const filename = `roving_expenses_backup_${new Date().getTime()}.json`;
       const file = new File(Paths.cache, filename);
@@ -144,36 +133,26 @@ export default function SettingsScreen() {
       console.log('Parsed backup data:', Object.keys(backupData));
       console.log('Store visits count:', backupData.store_visits?.length || 0);
 
-      const response = await fetch(`${BACKEND_URL}/api/restore`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(backupData),
-      });
-
-      const responseData = await response.json();
+      const responseData = await restoreBackupDb(backupData);
       console.log('Restore response:', responseData);
 
-      if (response.ok) {
-        // Refresh settings first
-        await fetchSettings();
-        
-        // Show success and navigate to home to refresh all data
-        Alert.alert(
-          'Success', 
-          responseData.message || 'Backup restored successfully',
-          [
-            {
-              text: 'OK',
-              onPress: () => {
-                // Navigate to home tab to show restored data
-                router.replace('/(tabs)/');
-              }
+      // Refresh settings first
+      await fetchSettings();
+      
+      // Show success and navigate to home to refresh all data
+      Alert.alert(
+        'Success', 
+        responseData.message || 'Backup restored successfully',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              // Navigate to home tab to show restored data
+              router.replace('/(tabs)/');
             }
-          ]
-        );
-      } else {
-        Alert.alert('Error', responseData.detail || 'Failed to restore backup');
-      }
+          }
+        ]
+      );
     } catch (error) {
       console.error('Error restoring backup:', error);
       Alert.alert('Error', `Failed to restore backup: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -185,25 +164,17 @@ export default function SettingsScreen() {
     await downloadBackup();
 
     try {
-      const payload: any = {};
+      const options: any = {};
       if (clearStartDate && clearEndDate) {
-        payload.start_date = clearStartDate.toISOString();
-        payload.end_date = clearEndDate.toISOString();
+        options.startDate = clearStartDate.toISOString();
+        options.endDate = clearEndDate.toISOString();
       }
 
-      const response = await fetch(`${BACKEND_URL}/api/clear-data`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        Alert.alert('Success', data.message);
-        setShowClearDataModal(false);
-        setClearStartDate(null);
-        setClearEndDate(null);
-      }
+      const data = await clearAllData(options);
+      Alert.alert('Success', data.message);
+      setShowClearDataModal(false);
+      setClearStartDate(null);
+      setClearEndDate(null);
     } catch (error) {
       console.error('Error clearing data:', error);
       Alert.alert('Error', 'Failed to clear data');

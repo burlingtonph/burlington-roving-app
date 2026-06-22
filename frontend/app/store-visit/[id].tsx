@@ -17,8 +17,13 @@ import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { format } from 'date-fns';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { 
+  getStoreVisit, 
+  updateStoreVisit as updateStoreVisitDb, 
+  deleteStoreVisit, 
+  deleteExpense as deleteExpenseDb,
+  getStoreVisits 
+} from '@/src/services/database';
 
 export default function EditStoreVisitScreen() {
   const params = useLocalSearchParams();
@@ -90,8 +95,12 @@ export default function EditStoreVisitScreen() {
 
   const fetchVisit = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`);
-      const data = await response.json();
+      const data = await getStoreVisit(visitId);
+      if (!data) {
+        Alert.alert('Error', 'Store visit not found');
+        router.back();
+        return;
+      }
       setVisit(data);
       
       // Populate editable fields
@@ -132,10 +141,10 @@ export default function EditStoreVisitScreen() {
       const endOfDay = new Date(visitDate);
       endOfDay.setHours(23, 59, 59, 999);
 
-      const response = await fetch(
-        `${BACKEND_URL}/api/store-visits?start_date=${startOfDay.toISOString()}&end_date=${endOfDay.toISOString()}`
-      );
-      const visits = await response.json();
+      const visits = await getStoreVisits({
+        startDate: startOfDay.toISOString(),
+        endDate: endOfDay.toISOString(),
+      });
 
       // Check if any OTHER visit on the same day has meal allowance
       const hasMealAllowance = visits.some(
@@ -222,13 +231,8 @@ export default function EditStoreVisitScreen() {
 
   const performDelete = async () => {
     try {
-      const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`, {
-        method: 'DELETE',
-      });
-
-      if (response.ok) {
-        router.replace('/(tabs)');
-      }
+      await deleteStoreVisit(visitId);
+      router.replace('/(tabs)');
     } catch (error) {
       console.error('Error deleting visit:', error);
       Alert.alert('Error', 'Failed to delete visit');
@@ -272,14 +276,8 @@ export default function EditStoreVisitScreen() {
 
   const performDeleteExpense = async (expenseId: string) => {
     try {
-      const response = await fetch(
-        `${BACKEND_URL}/api/store-visits/${visitId}/expenses/${expenseId}`,
-        { method: 'DELETE' }
-      );
-
-      if (response.ok) {
-        fetchVisit();
-      }
+      await deleteExpenseDb(visitId, expenseId);
+      fetchVisit();
     } catch (error) {
       console.error('Error deleting expense:', error);
       Alert.alert('Error', 'Failed to delete expense');
@@ -304,22 +302,11 @@ export default function EditStoreVisitScreen() {
         parking_fee: parkingFee ? parseFloat(parkingFee) : null,
       };
 
-      const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (response.ok) {
-        router.replace('/(tabs)');
-      } else {
-        const error = await response.json();
-        Alert.alert('Error', error.detail || 'Failed to update store visit');
-        setUpdating(false);
-      }
-    } catch (error) {
+      await updateStoreVisitDb(visitId, payload);
+      router.replace('/(tabs)');
+    } catch (error: any) {
       console.error('Error updating visit:', error);
-      Alert.alert('Error', 'Failed to update store visit');
+      Alert.alert('Error', error.message || 'Failed to update store visit');
       setUpdating(false);
     }
   };
@@ -350,21 +337,11 @@ export default function EditStoreVisitScreen() {
         is_active: false,
       };
 
-      const response = await fetch(`${BACKEND_URL}/api/store-visits/${visitId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-
-      if (response.ok) {
-        router.replace('/(tabs)');
-      } else {
-        const error = await response.json();
-        Alert.alert('Error', error.detail || 'Failed to end visit');
-      }
-    } catch (error) {
+      await updateStoreVisitDb(visitId, payload);
+      router.replace('/(tabs)');
+    } catch (error: any) {
       console.error('Error ending visit:', error);
-      Alert.alert('Error', 'Failed to end visit');
+      Alert.alert('Error', error.message || 'Failed to end visit');
     }
   };
 

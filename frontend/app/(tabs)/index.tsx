@@ -18,8 +18,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { useWelcome } from '@/src/contexts/WelcomeContext';
-
-const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
+import { getStoreVisits, getStatistics, updateSettings } from '@/src/services/database';
 
 // Welcome Screen Component
 function WelcomeScreen() {
@@ -35,22 +34,13 @@ function WelcomeScreen() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch(`${BACKEND_URL}/api/settings`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full_name: name.trim() }),
-      });
-
-      if (response.ok) {
-        setFullName(name.trim());
-        setIsWelcomeMode(false);
-        await refreshSettings();
-      } else {
-        Alert.alert('Error', 'Failed to save your name. Please try again.');
-      }
+      await updateSettings({ full_name: name.trim() });
+      setFullName(name.trim());
+      setIsWelcomeMode(false);
+      await refreshSettings();
     } catch (error) {
       console.error('Error saving name:', error);
-      Alert.alert('Error', 'Failed to connect to server. Please try again.');
+      Alert.alert('Error', 'Failed to save your name. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -186,18 +176,12 @@ export default function HomeScreen() {
       const startDate = startOfMonth(currentMonth).toISOString();
       const endDate = endOfMonth(currentMonth).toISOString();
 
-      // Fetch store visits
-      const visitsResponse = await fetch(
-        `${BACKEND_URL}/api/store-visits?start_date=${startDate}&end_date=${endDate}`
-      );
-      const visitsData = await visitsResponse.json();
+      // Fetch store visits from SQLite
+      const visitsData = await getStoreVisits({ startDate, endDate });
       setStoreVisits(visitsData);
 
-      // Fetch statistics
-      const statsResponse = await fetch(
-        `${BACKEND_URL}/api/statistics?start_date=${startDate}&end_date=${endDate}`
-      );
-      const statsData = await statsResponse.json();
+      // Fetch statistics from SQLite
+      const statsData = await getStatistics({ startDate, endDate });
       setStatistics(statsData);
     } catch (error) {
       console.error('Error fetching data:', error);
