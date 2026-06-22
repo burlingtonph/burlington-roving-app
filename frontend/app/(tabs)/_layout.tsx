@@ -47,11 +47,11 @@ export default function TabsLayout() {
         name="reports"
         options={{
           title: 'Reports',
-          tabBarIcon: ({ size }) => (
+          tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons 
               name="file-document" 
               size={size} 
-              color={isWelcomeMode ? '#D1D5DB' : '#9CA3AF'} 
+              color={isWelcomeMode ? '#D1D5DB' : color} 
             />
           ),
           tabBarLabelStyle: {
@@ -68,11 +68,11 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ size }) => (
+          tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons 
               name="cog" 
               size={size} 
-              color={isWelcomeMode ? '#D1D5DB' : '#9CA3AF'} 
+              color={isWelcomeMode ? '#D1D5DB' : color} 
             />
           ),
           tabBarLabelStyle: {

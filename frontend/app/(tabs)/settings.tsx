@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import { File, Paths } from 'expo-file-system/next';
 import * as Sharing from 'expo-sharing';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
@@ -106,14 +106,14 @@ export default function SettingsScreen() {
       const backupData = await response.json();
 
       const filename = `roving_expenses_backup_${new Date().getTime()}.json`;
-      const fileUri = `${FileSystem.documentDirectory}${filename}`;
-
-      await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(backupData, null, 2));
+      const file = new File(Paths.cache, filename);
+      
+      await file.write(JSON.stringify(backupData, null, 2));
 
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri);
+        await Sharing.shareAsync(file.uri);
       } else {
-        Alert.alert('Success', `Backup saved to ${fileUri}`);
+        Alert.alert('Success', `Backup saved to ${file.uri}`);
       }
     } catch (error) {
       console.error('Error downloading backup:', error);
@@ -130,7 +130,8 @@ export default function SettingsScreen() {
       if (result.canceled) return;
 
       const fileUri = result.assets[0].uri;
-      const fileContent = await FileSystem.readAsStringAsync(fileUri);
+      const file = new File(fileUri);
+      const fileContent = await file.text();
       const backupData = JSON.parse(fileContent);
 
       const response = await fetch(`${BACKEND_URL}/api/restore`, {
