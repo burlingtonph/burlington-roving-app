@@ -106,3 +106,8 @@ frontend/.metro-cache/
 frontend/.expo/
 dist/
 web-build/
+.env.*
+*.env
+credentials.json
+*.key
+.credentials
