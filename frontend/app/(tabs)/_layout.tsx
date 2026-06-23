@@ -24,9 +24,9 @@ export default function TabsLayout() {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
           borderTopColor: '#E5E7EB',
-          height: Platform.OS === 'ios' ? 88 : 64,
-          paddingBottom: Platform.OS === 'ios' ? 32 : 8,
-          paddingTop: 8,
+          height: Platform.OS === 'ios' ? 100 : 75,
+          paddingBottom: Platform.OS === 'ios' ? 36 : 12,
+          paddingTop: 12,
         },
         tabBarLabelStyle: {
           fontSize: 12,
@@ -45,42 +45,36 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="reports"
-        options={{
+        options={({ route }) => ({
           title: 'Reports',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons 
               name="file-document" 
               size={size} 
               color={isWelcomeMode ? '#D1D5DB' : color} 
             />
           ),
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '600',
-            color: isWelcomeMode ? '#D1D5DB' : undefined,
-          },
-        }}
+          tabBarActiveTintColor: isWelcomeMode ? '#D1D5DB' : '#F59E0B',
+          tabBarInactiveTintColor: isWelcomeMode ? '#D1D5DB' : '#9CA3AF',
+        })}
         listeners={{
           tabPress: (e) => handleTabPress(e, 'reports'),
         }}
       />
       <Tabs.Screen
         name="settings"
-        options={{
+        options={({ route }) => ({
           title: 'Settings',
-          tabBarIcon: ({ color, size }) => (
+          tabBarIcon: ({ color, size, focused }) => (
             <MaterialCommunityIcons 
               name="cog" 
               size={size} 
               color={isWelcomeMode ? '#D1D5DB' : color} 
             />
           ),
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '600',
-            color: isWelcomeMode ? '#D1D5DB' : undefined,
-          },
-        }}
+          tabBarActiveTintColor: isWelcomeMode ? '#D1D5DB' : '#F59E0B',
+          tabBarInactiveTintColor: isWelcomeMode ? '#D1D5DB' : '#9CA3AF',
+        })}
         listeners={{
           tabPress: (e) => handleTabPress(e, 'settings'),
         }}

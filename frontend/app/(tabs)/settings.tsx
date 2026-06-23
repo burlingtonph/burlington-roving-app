@@ -25,6 +25,7 @@ import {
   restoreBackup as restoreBackupDb, 
   clearAllData 
 } from '@/src/services/database';
+import Header from '@/src/components/Header';
 
 const ADMIN_PASSWORD = 'burlington_1967';
 
@@ -183,6 +184,9 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Burlington Logo Header */}
+      <Header />
+      
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Settings</Text>

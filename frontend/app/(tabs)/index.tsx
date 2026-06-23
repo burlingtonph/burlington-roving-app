@@ -19,6 +19,7 @@ import { router } from 'expo-router';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { useWelcome } from '@/src/contexts/WelcomeContext';
 import { getStoreVisits, getStatistics, updateSettings } from '@/src/services/database';
+import Header from '@/src/components/Header';
 
 // Welcome Screen Component
 function WelcomeScreen() {
@@ -226,6 +227,9 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+      {/* Burlington Logo Header */}
+      <Header />
+      
       {/* Header */}
       <View style={styles.header}>
         <View>
